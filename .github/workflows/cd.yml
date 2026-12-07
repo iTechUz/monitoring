@@ -1,1 +1,39 @@
 
+name: CD - Deploy to Server
+
+on:
+  workflow_run:
+    workflows: ["CI - Validate Configs"] # CI faylining nomi bilan bir xil bo'lishi shart
+    types:
+      - completed
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }} # Faqat CI yashil bo'lsa ishlaydi
+    steps:
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add server to known hosts
+        env:
+          SSH_HOST: ${{ secrets.SERVER_IP }}
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H $SSH_HOST >> ~/.ssh/known_hosts
+
+      - name: Deploy via SSH
+        env:
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_HOST: ${{ secrets.SERVER_IP }}
+        run: |
+          ssh $SSH_USER@$SSH_HOST << 'EOF'
+            cd /path/to/monitoring
+            git pull origin main
+            docker exec alertmanager kill -HUP 1 || docker restart alertmanager
+            echo "✅ CD muvaffaqiyatli yakunlandi!"
+          EOF
