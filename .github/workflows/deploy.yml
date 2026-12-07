@@ -1,1 +1,30 @@
 
+name: Deploy Monitoring Configs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'alertmanager/**' # Faqat alertmanager fayllari o'zgarganda ishga tushadi
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Serverga ulanish va yangilash
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          script: |
+            # Serverdagi loyiha papkasiga o'tish
+            cd /path/to/monitoring
+            
+            # Yangi kodni tortish
+            git pull origin main
+            
+            # Alertmanager'ni yangilash (konteyner nomiga qarab o'zgartirasiz)
+            docker exec alertmanager kill -HUP 1 
+            # Yoki: docker restart alertmanager
