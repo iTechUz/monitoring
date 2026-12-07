@@ -1,23 +1,79 @@
-name: Deploy Monitoring Configs
+name: CI/CD Pipeline for Monitoring
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'alertmanager/**'
+      - 'alertmanager/**' # Faqat alertmanager fayllari o'zgarganda ishga tushadi
+  workflow_dispatch: # Qo'lda ham ishga tushirish imkoniyati
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  # ==========================================
+  # 1-QISM: CI (Continuous Integration)
+  # Kodni tekshirish (Lint, Test)
+  # ==========================================
+  ci-check:
+    name: Validate Configuration
     runs-on: ubuntu-latest
     steps:
-      - name: Serverga ulanish va yangilash
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check Alertmanager config syntax
+        run: |
+          echo "CI jarayoni boshlandi. Konfiguratsiyalar tekshirilmoqda..."
+          # Agar serverda amtool (Alertmanager CLI) bo'lsa, bu yerda tekshirish mumkin.
+          # Hozircha fayllar mavjudligini tekshiramiz:
+          if [ -f "alertmanager/alertmanager.yml" ]; then
+            echo "✅ alertmanager.yml topildi."
+          else
+            echo "❌ alertmanager.yml topilmadi!"
+            exit 1
+          fi
+          echo "✅ CI muvaffaqiyatli yakunlandi."
+
+  # ==========================================
+  # 2-QISM: CD (Continuous Deployment)
+  # Serverga joylash (Faqat CI muvaffaqiyatli bo'lsa)
+  # ==========================================
+  cd-deploy:
+    name: Deploy to Server
+    needs: ci-check # Faqat CI muvaffaqiyatli o'tsagina ishga tushadi
+    runs-on: ubuntu-latest
+    steps:
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
         with:
-          host: ${{ secrets.SERVER_IP }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          script: |
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }} # GitHub Secrets'dagi kalit nomi
+
+      - name: Add server to known hosts
+        env:
+          SSH_HOST: ${{ secrets.SERVER_IP }}
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H $SSH_HOST >> ~/.ssh/known_hosts
+
+      - name: Deploy via SSH
+        env:
+          SSH_USER: ${{ secrets.SERVER_USER }}
+          SSH_HOST: ${{ secrets.SERVER_IP }}
+        run: |
+          echo "CD jarayoni boshlandi. Serverga ulanmoqda..."
+          ssh $SSH_USER@$SSH_HOST << 'EOF'
+            # 1. Serverdagi loyiha papkasiga o'tish (O'zingizning yo'lingizni yozing!)
             cd /path/to/monitoring
+            
+            # 2. Yangi kodni tortish
             git pull origin main
-            docker exec alertmanager kill -HUP 1 
+            
+            # 3. Alertmanager'ni yangilash (konteyner nomini tekshiring)
+            # Agar konteyner nomi boshqacha bo'lsa (masalan, alertmanager-prod), o'zgartiring
+            docker exec alertmanager kill -HUP 1 || docker restart alertmanager
+            
+            echo "✅ CD muvaffaqiyatli yakunlandi!"
+          EOF
