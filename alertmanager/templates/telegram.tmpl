@@ -8,7 +8,7 @@
     🖥️ db:5432 · 📦 api · 👥 backend               where: instance, container, team
     🕒 2026-10-27 12:00 +05                        start (and end + duration when resolved)
     📊 Dashboard · 📜 Logs · 🔕 Silence
-    📣 @user1 @user2                               only P1/P2 while firing
+    📣 @user1 @user2                               only P1 while firing
 
   ${GRAFANA_URL}, ${ALERT_ENV} and ${TELEGRAM_MENTIONS_*} are filled in by entrypoint.sh.
   Every link goes through Grafana (GRAFANA_URL, e.g. https://grafana.example.com), so only Grafana
@@ -81,8 +81,8 @@
 📊 <a href="${GRAFANA_URL}/d/{{ or .Annotations.dashboard "overview" }}">Dashboard</a>
 {{- if $c }} · 📜 <a href="${GRAFANA_URL}/d/logs?var-container={{ $c | urlquery }}&amp;from=now-1h&amp;to=now">Logs</a>{{ end }}
 {{- if eq .Status "firing" }} · 🔕 <a href="${GRAFANA_URL}/alerting/silence/new?alertmanager=alertmanager&amp;matcher={{ printf "alertname=%s" .Labels.alertname | urlquery }}">Silence</a>{{ end }}
-{{- /* Tag on-call on P1/P2 while firing: TELEGRAM_MENTIONS_<CATEGORY> (entrypoint.sh defaults it to TELEGRAM_MENTIONS). */}}
-{{- if and (eq .Status "firing") (or (eq $p "P1") (eq $p "P2")) }}
+{{- /* Tag on-call ONLY on P1 while firing: TELEGRAM_MENTIONS_<CATEGORY> (entrypoint.sh defaults it to TELEGRAM_MENTIONS). */}}
+{{- if and (eq .Status "firing") (eq $p "P1") }}
 {{- $m := "${TELEGRAM_MENTIONS}" }}
 {{- if eq .Labels.category "server" }}{{ $m = "${TELEGRAM_MENTIONS_SERVER}" }}
 {{- else if eq .Labels.category "containers" }}{{ $m = "${TELEGRAM_MENTIONS_CONTAINERS}" }}
