@@ -1,0 +1,27 @@
+name: CI - Validate Configs
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate Alertmanager config
+        run: |
+          echo "CI jarayoni boshlandi. Konfiguratsiyalar tekshirilmoqda..."
+          if [ -f "alertmanager/alertmanager.yml" ]; then
+            echo "✅ alertmanager.yml topildi."
+          else
+            echo "❌ alertmanager.yml topilmadi!"
+            exit 1
+          fi
+          echo "✅ CI muvaffaqiyatli yakunlandi."
