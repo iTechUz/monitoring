@@ -15,11 +15,11 @@ fi
 : "${ALERT_ENV:=}"           # environment for server-wide alerts (e.g. dev,prod); container alerts use container.env
 : "${TELEGRAM_MENTIONS:=}"   # tagged on P1/P2, e.g. "@user1 @user2"; empty = nobody
 export TELEGRAM_TOPIC_ID TELEGRAM_WARNING_TOPIC_ID TELEGRAM_WARNING_CHAT_ID GRAFANA_URL
-
+: "${TELEGRAM_MENTIONS_P1:=}"   # tagged only on P1
 # Per-category destinations (receivers <category>-critical / -warning in alertmanager.yml).
 # TELEGRAM_TOPIC_<CATEGORY> set (topic ids from the topic links): both severities go to that topic of TELEGRAM_CHAT_ID.
 # Not set: critical goes where telegram-critical goes, warning where telegram-warning goes.
-vars="TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_TOPIC_ID TELEGRAM_WARNING_CHAT_ID TELEGRAM_WARNING_TOPIC_ID GRAFANA_URL ALERT_ENV TELEGRAM_MENTIONS"
+vars="TELEGRAM_BOT_TOKEN TELEGRAM_CHAT_ID TELEGRAM_TOPIC_ID TELEGRAM_WARNING_CHAT_ID TELEGRAM_WARNING_TOPIC_ID GRAFANA_URL ALERT_ENV TELEGRAM_MENTIONS TELEGRAM_MENTIONS_P1"
 for cat in SERVER CONTAINERS SITES DATABASE LOGS SRE DEPLOYS; do
   eval "topic=\${TELEGRAM_TOPIC_$cat:-}"
   if [ -n "$topic" ]; then
