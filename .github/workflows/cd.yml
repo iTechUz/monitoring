@@ -1,40 +1,24 @@
 name: CD - Deploy to Server
 
 on:
-  workflow_run:
-    workflows: ["CI - Validate Configs"]
-    types:
-      - completed
+  push:
     branches:
       - main
+      - master
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
-    steps:
-      - name: Setup SSH
-        uses: webfactory/ssh-agent@v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
-      - name: Add server to known hosts
-        env:
-          SSH_HOST: ${{ secrets.SERVER_IP }}
+    steps:
+      - name: Deploy to Server
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -H $SSH_HOST >> ~/.ssh/known_hosts
-
-      - name: Deploy via SSH
-        env:
-          SSH_USER: ${{ secrets.SERVER_USER }}
-          SSH_HOST: ${{ secrets.SERVER_IP }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          ssh $SSH_USER@$SSH_HOST "DEPLOY_PATH='$DEPLOY_PATH' bash -s" << 'EOF'
-            set -e
-            cd "$DEPLOY_PATH"
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} << 'EOF'
+            cd ${{ secrets.DEPLOY_PATH }}
             git pull origin main
             docker compose up -d --force-recreate alertmanager
-            echo "✅ CD muvaffaqiyatli yakunlandi!"
           EOF
