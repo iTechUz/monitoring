@@ -1,15 +1,22 @@
-{{- /* Tag while firing: P1 -> TELEGRAM_MENTIONS_P1 only; P2/P3 -> TELEGRAM_MENTIONS_<CATEGORY> (defaults to TELEGRAM_MENTIONS). */}}
-{{- $p := .CommonLabels.priority }}
+{{- define "telegram.message" }}
+{{- $p := or .CommonLabels.priority .CommonLabels.severity }}
+{{- range $i, $a := .Alerts }}{{ if lt $i 5 }}{{ with $a }}
+{{- if eq .Status "firing" }}🔴 <b>FIRING</b> · {{ else }}✅ <b>RESOLVED</b> · {{ end }}{{ if eq $p "P1" }}<b>P1</b>{{ else if eq $p "P2" }}<b>P2</b>{{ else if eq $p "P3" }}<b>P3</b>{{ else }}{{ $p | html }}{{ end }}
+🔔 <b>{{ .Labels.alertname | html }}</b>
+{{- if .Annotations.summary }}
+📝 {{ .Annotations.summary | html }}{{ end }}
+{{- if .Annotations.description }}
+ℹ️ <i>{{ .Annotations.description | html }}</i>{{ end }}
+🕒 {{ .StartsAt.Local.Format "2006-01-02 15:04:05" }}
+📊 <a href="${GRAFANA_URL}">Grafana</a>
+
 {{- if eq .Status "firing" }}
-{{- $m := "" }}
-{{- if eq $p "P1" }}{{ $m = "${TELEGRAM_MENTIONS_P1}" }}
-{{- else if or (eq $p "P2") (eq $p "P3") }}{{ $m = "${TELEGRAM_MENTIONS}" }}
-{{- if eq .Labels.category "server" }}{{ $m = "${TELEGRAM_MENTIONS_SERVER}" }}
-{{- else if eq .Labels.category "containers" }}{{ $m = "${TELEGRAM_MENTIONS_CONTAINERS}" }}
-{{- else if eq .Labels.category "sites" }}{{ $m = "${TELEGRAM_MENTIONS_SITES}" }}
-{{- else if eq .Labels.category "database" }}{{ $m = "${TELEGRAM_MENTIONS_DATABASE}" }}
-{{- else if eq .Labels.category "logs" }}{{ $m = "${TELEGRAM_MENTIONS_LOGS}" }}
-{{- else if eq .Labels.category "sre" }}{{ $m = "${TELEGRAM_MENTIONS_SRE}" }}{{ end }}
+{{- if eq $p "P1" }}
+📣 @shokhijakhon_kodirov
+{{- else if or (eq $p "P2") (eq $p "P3") }}
+📣 @BakhodirYashinMansur @Sardorbek_Ergashev @Bakhtiyorivich08
 {{- end }}
-{{- with trimSpace $m }}
-📣 {{ . | html }}{{ end }}{{ end }}
+{{- end }}
+{{- end }}{{ end }}{{ end }}
+{{- if gt (len .Alerts) 5 }}<i>↑ showing 5 of {{ len .Alerts }} alerts.</i>{{ end }}
+{{- end }}
