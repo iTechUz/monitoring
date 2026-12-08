@@ -1,104 +1,22 @@
-abels.name }}
-{{- $team := or .Labels.
-{{- /* Tag while firing: P1 -> TELEGRAM_MENTIONS_P1 only; P2/P3 -> TELEGRAM_MENTIONS_<CATEGORY> (defaults to TELEGRAM_MENTIONS). */}}
-{{- $p := .CommonLabels.priority }}
-{{- if eq .Status "firing" }}
-{{- $m := "" }}
-{{- if eq $p "P1" }}{{ $m = "${TELEGRAM_MENTIONS_P1}" }}
-{{- else if or (eq $p "P2") (eq $p "P3") }}{{ $m = "${TELEGRAM_MENTIONS}" }}
-=======
-{{/*
-  Telegram message for Alertmanager (Go template, parse_mode: HTML). One block per alert:
-
-    🟥 PROD · 🔴 P1 · FIRING                       environment (container.env, else ALERT_ENV), priority, status: readable in the notification preview
-    🐘 PostgreSQL unreachable: db:5432             summary (bold): what is wrong, in plain words
-    🔔 PostgresDown · Database                     alert name and category (italic): what to search for
-    📝 postgres-exporter cannot connect.           description: impact / what to check
-    🖥️ db:5432 · 📦 api · 👥 backend               where: instance, container, team
-    🕒 2026-10-27 12:00 +05                        start (and end + duration when resolved)
-    📊 Dashboard · 📜 Logs · 🔕 Silence
-    📣 @user1 @user2                               only P1 while firing
-
-  ${GRAFANA_URL}, ${ALERT_ENV} and ${TELEGRAM_MENTIONS_*} are filled in by entrypoint.sh.
-  Every link goes through Grafana (GRAFANA_URL, e.g. https://grafana.example.com), so only Grafana
-  needs to be public: Silence opens Grafana's silence form for the Alertmanager datasource (uid alertmanager).
-  Annotations used: summary, description, dashboard (Grafana uid, default overview).
-
-  Telegram rejects messages over 4096 characters, and Alertmanager cuts longer ones mid-tag, which
-  breaks the HTML and fails the whole notification. So the message stays short on purpose:
-    - at most 5 alerts in full, then a "showing 5 of N" line (all of them are in Grafana / Alertmanager)
-    - summary and description cut to 300 characters
-    - text from labels and annotations is HTML-escaped: a "<" in a log line would break parse_mode HTML
-*/}}
-{{ define "telegram.cut" }}{{ reReplaceAll "(?s)^(.{300}).+$" "$1…" . | html }}{{ end }}
-
-{{/* Icon from the alert name: finer than the topic (category label), e.g. SLO vs proxy inside Sites. */}}
-{{ define "telegram.icon" }}
-{{- if eq . "ContainerUpdated" }}🚀
-{{- else if match "^Postgres" . }}🐘
-{{- else if match "^(Nginx|Proxy)" . }}🔀
-{{- else if match "^Container" . }}📦
-{{- else if match "^(Site|Ssl|Probe)" . }}🌐
-{{- else if match "^(Slo|App.*Budget)" . }}🎯
-{{- else if match "^(DiskSmart|DiskTemperature|SsdWear|Speedtest)" . }}🔧
-{{- else if match "^(Tempo|VectorTrace)" . }}🧵
-{{- else if match "^(Vector|LogsNotIngested|LogSilence|VmalertRule)" . }}🚰
-{{- else if match "^Log" . }}📜
-{{- else if match "^(Watchdog|Prometheus|RuleEvaluation|VmalertNotifier|Alert|Monitoring|Cardinality|VictoriaMetrics)" . }}🛡️
-{{- else if match "^Port" . }}🔓
-{{- else if match "^Test" . }}🧪
-{{- else }}🖥️{{ end }}
-{{- end }}
-
-{{ define "telegram.priority" }}
-{{- if eq . "P1" }}🔴 <b>P1</b>{{ else if eq . "P2" }}🟠 <b>P2</b>{{ else if eq . "P3" }}🟡 <b>P3</b>{{ else if eq . "info" }}ℹ️ <b>info</b>{{ else }}<b>{{ . | html }}</b>{{ end }}
-{{- end }}
-
-{{ define "telegram.message" }}
+{{- define "telegram.message" }}
+{{- $p := or .CommonLabels.priority .CommonLabels.severity }}
 {{- range $i, $a := .Alerts }}{{ if lt $i 5 }}{{ with $a }}
-{{- $p := or .Labels.priority .Labels.severity }}
-{{- /* Line 1: environment · priority · status. */}}
-{{- /* Environment of this alert: the container's env label (container.env), else ALERT_ENV for the whole
-       server (e.g. "dev,prod" when both run here). Each comma-separated env gets its own square:
-       red for prod, blue otherwise, so "dev,prod" reads 🟦 DEV · 🟥 PROD. */}}
-{{- $where := or .Labels.env (index .Labels "container_label_container_env") "${ALERT_ENV}" }}
-{{- with $where }}
-{{- $envs := reReplaceAll `\s*,\s*` "," (toUpper . | html) | reReplaceAll `([^,]+)` "🟦 <b>$1</b>" }}
-{{- $envs = reReplaceAll `🟦 <b>([^<]*PROD[^<]*)</b>` "🟥 <b>$1</b>" $envs }}
-{{- reReplaceAll "," " · " $envs | safeHtml }} · {{ end }}
-{{- if eq .Status "firing" }}{{ template "telegram.priority" $p }} · <b>FIRING</b>
-{{- else }}✅ <b>RESOLVED</b> · {{ template "telegram.priority" $p }}{{ end }}
-{{ template "telegram.icon" .Labels.alertname }} <b>{{ if .Annotations.summary }}{{ template "telegram.cut" .Annotations.summary }}{{ else }}{{ .Labels.alertname | html }}{{ end }}</b>
-🔔 <i>{{ .Labels.alertname | html }}{{ with .Labels.category }} · {{ if eq . "sre" }}SRE{{ else }}{{ title . | html }}{{ end }}{{ end }}</i>
-{{- if eq .Status "firing" }}{{ with .Annotations.description }}
-📝 <i>{{ template "telegram.cut" . }}</i>{{ end }}{{ end }}
-{{- /* Where: host, container and the container.* labels (cadvisor: container_label_container_*, logs: team/env/type). */}}
-{{- $c := or .Labels.container .Lteam (index .Labels "container_label_container_team") }}
-{{- if or .Labels.instance $c $team }}
-{{- $s := "" }}
-{{ with .Labels.instance }}🖥️ <b><code>{{ . | html }}</code></b>{{ $s = " · " }}{{ end }}
-{{- with $c }}{{ $s }}📦 <b><code>{{ . | html }}</code></b>{{ $s = " · " }}{{ end }}
-{{- with $team }}{{ $s }}👥 <i>{{ . | html }}</i>{{ end }}
-{{- end }}
-{{- if eq .Status "firing" }}
-🕒 <i>{{ .StartsAt.Local.Format "2006-01-02 15:04 MST" }}</i>
-{{- else }}
-🕒 <i>{{ .StartsAt.Local.Format "2006-01-02 15:04" }} → {{ .EndsAt.Local.Format "15:04 MST" }}</i> · ⌛ <b><i>{{ reReplaceAll "m0s$" "m" ((.EndsAt.Sub .StartsAt).Round 60000000000).String }}</i></b>
-{{- end }}
-{{- /* Logs: last hour of that container. Silence: only while firing. */}}
-📊 <a href="${GRAFANA_URL}/d/{{ or .Annotations.dashboard "overview" }}">Dashboard</a>
-{{- if $c }} · 📜 <a href="${GRAFANA_URL}/d/logs?var-container={{ $c | urlquery }}&amp;from=now-1h&amp;to=now">Logs</a>{{ end }}
-{{- if eq .Status "firing" }} · 🔕 <a href="${GRAFANA_URL}/alerting/silence/new?alertmanager=alertmanager&amp;matcher={{ printf "alertname=%s" .Labels.alertname | urlquery }}">Silence</a>{{ end }}
-{{- /* Tag on-call ONLY on P1 while firing: TELEGRAM_MENTIONS_<CATEGORY> (entrypoint.sh defaults it to TELEGRAM_MENTIONS). */}}
-{{- if and (eq .Status "firing") (eq $p "P1") }}
-{{- $m := "${TELEGRAM_MENTIONS}" }}
+{{- if eq .Status "firing" }}🔴 <b>FIRING</b> · {{ else }}✅ <b>RESOLVED</b> · {{ end }}{{ if eq $p "P1" }}<b>P1</b>{{ else if eq $p "P2" }}<b>P2</b>{{ else if eq $p "P3" }}<b>P3</b>{{ else }}{{ $p | html }}{{ end }}
+🔔 <b>{{ .Labels.alertname | html }}</b>
+{{- if .Annotations.summary }}
+📝 {{ .Annotations.summary | html }}{{ end }}
+{{- if .Annotations.description }}
+ℹ️ <i>{{ .Annotations.description | html }}</i>{{ end }}
+🕒 {{ .StartsAt.Local.Format "2006-01-02 15:04:05" }}
+📊 <a href="${GRAFANA_URL}">Grafana</a>
 
-{{- if eq .Labels.category "server" }}{{ $m = "${TELEGRAM_MENTIONS_SERVER}" }}
-{{- else if eq .Labels.category "containers" }}{{ $m = "${TELEGRAM_MENTIONS_CONTAINERS}" }}
-{{- else if eq .Labels.category "sites" }}{{ $m = "${TELEGRAM_MENTIONS_SITES}" }}
-{{- else if eq .Labels.category "database" }}{{ $m = "${TELEGRAM_MENTIONS_DATABASE}" }}
-{{- else if eq .Labels.category "logs" }}{{ $m = "${TELEGRAM_MENTIONS_LOGS}" }}
-{{- else if eq .Labels.category "sre" }}{{ $m = "${TELEGRAM_MENTIONS_SRE}" }}{{ end }}
+{{- if eq .Status "firing" }}
+{{- if eq $p "P1" }}
+📣 @shokhijakhon_kodirov
+{{- else if or (eq $p "P2") (eq $p "P3") }}
+📣 @BakhodirYashinMansur @Sardorbek_Ergashev @Bakhtiyorivich08
 {{- end }}
-{{- with trimSpace $m }}
-📣 {{ . | html }}{{ end }}{{ end }}
+{{- end }}
+{{- end }}{{ end }}{{ end }}
+{{- if gt (len .Alerts) 5 }}<i>↑ showing 5 of {{ len .Alerts }} alerts.</i>{{ end }}
+{{- end }}
