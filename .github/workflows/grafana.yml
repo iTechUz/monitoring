@@ -1,0 +1,62 @@
+name: Grafana CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+    paths: &paths
+      - 'grafana/**'
+      - 'grafana-proxy/**'
+      - 'docker-compose.yml'
+      - '.env.example'
+      - '.github/workflows/grafana.yml'
+  push:
+    branches: [main]
+    paths: *paths
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      TELEGRAM_BOT_TOKEN: "123456:ci-dummy"
+      TELEGRAM_CHAT_ID: "-1001"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate configs
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          find grafana/dashboards -name '*.json' -print0 | xargs -0 -n1 jq empty
+      - name: Start Grafana
+        run: docker compose up -d grafana grafana-proxy
+      - name: Health check
+        run: curl -fsS --retry 60 --retry-delay 5 --retry-all-errors http://127.0.0.1:33000/api/health
+      - name: Ports must be internal
+        run: |
+          docker compose port grafana 3000 | grep '^127\.0\.0\.1:'
+          docker compose port grafana-proxy 80 | grep '^127\.0\.0\.1:'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=50 grafana grafana-proxy
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy Grafana
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh "$SSH_USER@$SSH_HOST" "cd '$DEPLOY_PATH' && bash -s" << 'EOF'
+          set -e
+          git pull --ff-only origin main || { sleep 15; git pull --ff-only origin main; }
+          docker compose up -d --no-deps --force-recreate grafana grafana-proxy
+          curl -fsS --retry 60 --retry-delay 5 --retry-all-errors "http://$(docker compose port grafana-proxy 80)/api/health"
+          EOF
