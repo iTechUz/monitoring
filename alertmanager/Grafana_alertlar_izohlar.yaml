@@ -1,0 +1,2146 @@
+# GRAFANA ALERTLARI: O'ZBEKCHA IZOH VA YO'RIQNOMA
+# Manba: Grafana_alertlar_tavsifi_UZ.docx
+# Bu faylda faqat izohlar bor. Har bir blokni mavjud alert.yaml
+# faylidagi tegishli alert qoidasining oldiga joylashtiring.
+# Ushbu fayl mustaqil ishlaydigan alert konfiguratsiyasi emas.
+
+# ========================================================================
+# 01. ALERT: AppErrorBudgetFastBurn
+# ========================================================================
+#
+# GURUH: app-slo
+# DARAJA: critical / P1
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Ilova juda ko'p xato qaytarmoqda. Shu tezlikda 30 kunlik xatolar
+#   byudjeti 2 kunga ham yetmaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   1 soat va 5 daqiqa davomida xatolar (5xx) ulushi ruxsat etilganidan
+#   14.4 baravar ko'p (maqsad 99.5%).
+#
+# BU NIMANI ANGLATADI?
+#   Ilova juda ko'p xato qaytarmoqda. Shu tezlikda 30 kunlik xatolar
+#   byudjeti 2 kunga ham yetmaydi.
+#
+# NIMA UCHUN KERAK?
+#   Foydalanuvchilar sezadigan jiddiy nosozlikni tez aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   App Endpoints dashboardida eng ko'p xato berayotgan endpointlarni
+#   toping. Oxirgi deploy'ni tekshiring, kerak bo'lsa orqaga qaytaring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   service:app_request_errors:ratio_rate1h / 0.005 > 14.4 and
+#   service:app_request_errors:ratio_rate5m / 0.005 > 14.4 and
+#   service:app_requests:rate1h > 0.05
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 02. ALERT: AppErrorBudgetSlowBurn
+# ========================================================================
+#
+# GURUH: app-slo
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+#
+# QISQACHA TAVSIF:
+#   Vaqti-vaqti bilan 5xx xatolar chiqmoqda. Shu tezlikda byudjet ~5
+#   kunda tugaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   6 soat va 30 daqiqa davomida xatolar ulushi ruxsat etilganidan 6
+#   baravar ko'p.
+#
+# BU NIMANI ANGLATADI?
+#   Vaqti-vaqti bilan 5xx xatolar chiqmoqda. Shu tezlikda byudjet ~5
+#   kunda tugaydi.
+#
+# NIMA UCHUN KERAK?
+#   Kichik, lekin doimiy muammolarni katta avariyaga aylanmasdan oldin
+#   topish uchun.
+#
+# NIMA QILISH KERAK?
+#   Oxirgi 6 soat ichidagi xatolarni loglardan ko'ring, qaysi endpoint
+#   xato berayotganini aniqlang.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   service:app_request_errors:ratio_rate6h / 0.005 > 6 and
+#   service:app_request_errors:ratio_rate30m / 0.005 > 6 and
+#   service:app_requests:rate6h > 0.05
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 03. ALERT: AppLatencyBudgetFastBurn
+# ========================================================================
+#
+# GURUH: app-slo
+# DARAJA: critical / P2
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Ilova juda sekin javob bermoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   1 soat va 5 daqiqa davomida 1 soniyadan sekin so'rovlar ulushi
+#   ruxsat etilgan 1% dan 14.4 baravar ko'p.
+#
+# BU NIMANI ANGLATADI?
+#   Ilova juda sekin javob bermoqda.
+#
+# NIMA UCHUN KERAK?
+#   Sekinlik foydalanuvchilarga xato kabi ta'sir qiladi. Buni tez sezish
+#   uchun.
+#
+# NIMA QILISH KERAK?
+#   Eng sekin endpointlarni toping. Ma'lumotlar bazasi, CPU va RAM
+#   yuklamasini tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   service:app_request_slow:ratio_rate1h / 0.01 > 14.4 and
+#   service:app_request_slow:ratio_rate5m / 0.01 > 14.4 and
+#   service:app_requests:rate1h > 0.05
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 04. ALERT: AppLatencyBudgetSlowBurn
+# ========================================================================
+#
+# GURUH: app-slo
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+#
+# QISQACHA TAVSIF:
+#   Ilova uzoq vaqt davomida biroz sekin ishlamoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   6 soat va 30 daqiqa davomida sekin so'rovlar (>1 s) ulushi ruxsat
+#   etilganidan 6 baravar ko'p.
+#
+# BU NIMANI ANGLATADI?
+#   Ilova uzoq vaqt davomida biroz sekin ishlamoqda.
+#
+# NIMA UCHUN KERAK?
+#   Asta-sekin yomonlashayotgan unumdorlikni ko'rish uchun.
+#
+# NIMA QILISH KERAK?
+#   Sekin so'rovlar va bazadagi sekin querylarni tahlil qiling.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   service:app_request_slow:ratio_rate6h / 0.01 > 6 and
+#   service:app_request_slow:ratio_rate30m / 0.01 > 6 and
+#   service:app_requests:rate6h > 0.05
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 05. ALERT: ProxyUpstreamErrors
+# ========================================================================
+#
+# GURUH: by-type
+# DARAJA: critical / P1
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Proksi orqasidagi servis (backend) ishlamayapti, ulanishni rad
+#   etmoqda yoki javob bermayapti.
+#
+# QACHON ISHGA TUSHADI?
+#   Traefik orqali so'rovlarning 5% dan ko'pi 502/503/504 xato bilan
+#   qaytmoqda (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Proksi orqasidagi servis (backend) ishlamayapti, ulanishni rad
+#   etmoqda yoki javob bermayapti.
+#
+# NIMA UCHUN KERAK?
+#   Sayt foydalanuvchilarga xato sahifa ko'rsatayotganini darhol bilish
+#   uchun.
+#
+# NIMA QILISH KERAK?
+#   Shu servis konteyneri ishlayotganini tekshiring (docker ps),
+#   loglarini ko'ring, kerak bo'lsa qayta ishga tushiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (instance, service, project, env)
+#   (rate(traefik_service_requests_total{code=~"502|503|504"}[5m])) /
+#   sum by (instance, service, project, env)
+#   (rate(traefik_service_requests_total[5m])) > 0.05
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 06. ALERT: ContainerHighMemory
+# ========================================================================
+#
+# GURUH: containers
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Konteyner xotira chegarasiga yaqin. Keyingi qadam: OOM tufayli
+#   majburan o'chiriladi va qayta ishga tushadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Konteyner o'z xotira limitining 90% dan ko'pini 5 daqiqa
+#   ishlatmoqda.
+#
+# BU NIMANI ANGLATADI?
+#   Konteyner xotira chegarasiga yaqin. Keyingi qadam: OOM tufayli
+#   majburan o'chiriladi va qayta ishga tushadi.
+#
+# NIMA UCHUN KERAK?
+#   Konteyner kutilmaganda yiqilishining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Xotira limitini oshiring yoki xotira oqishini (memory leak)
+#   qidiring: docker stats.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   container_memory_working_set_bytes{name!=""} /
+#   container_spec_memory_limit_bytes{name!=""} > 0.9 and
+#   container_spec_memory_limit_bytes{name!=""} > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 07. ALERT: ContainerRestartLoop
+# ========================================================================
+#
+# GURUH: containers
+# DARAJA: critical / P2
+# KUTISH VAQTI: darhol
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Konteyner ishga tushishi bilan yiqilmoqda (crash loop).
+#
+# QACHON ISHGA TUSHADI?
+#   Konteyner 15 daqiqada 3 marta yoki ko'proq qayta ishga tushdi.
+#
+# BU NIMANI ANGLATADI?
+#   Konteyner ishga tushishi bilan yiqilmoqda (crash loop).
+#
+# NIMA UCHUN KERAK?
+#   Servis aslida ishlamayotganini, faqat qayta-qayta urinayotganini
+#   aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Konteyner loglarining oxirgi qatorlarini ko'ring: docker logs --tail
+#   50 <nomi>. Odatda sabab: noto'g'ri sozlama, yo'q fayl yoki baza
+#   bilan ulanish yo'qligi.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   resets(container_cpu_usage_seconds_total{name!=""}[15m]) >= 3
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 08. ALERT: ContainerGone
+# ========================================================================
+#
+# GURUH: containers
+# DARAJA: critical / P2
+# KUTISH VAQTI: 1 daq
+#
+# QISQACHA TAVSIF:
+#   Konteyner to'xtagan, o'chirilgan yoki restart policy'siz yiqilgan.
+#
+# QACHON ISHGA TUSHADI?
+#   Konteyner 1 daqiqadan ko'proq vaqt ko'rinmayapti.
+#
+# BU NIMANI ANGLATADI?
+#   Konteyner to'xtagan, o'chirilgan yoki restart policy'siz yiqilgan.
+#
+# NIMA UCHUN KERAK?
+#   Konteyner ichidagi servis to'xtaganini foydalanuvchilardan oldin
+#   bilish uchun.
+#
+# NIMA QILISH KERAK?
+#   Agar ataylab to'xtatilmagan bo'lsa: docker start <nomi> va loglarini
+#   tekshiring. Keraksiz konteyner bo'lsa, uni monitoringdan chiqaring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   time() - max by (name, instance, container_label_container_team,
+#   container_label_container_env) (container_last_seen{name!=""}) > 60
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 09. ALERT: ContainerUpdated
+# ========================================================================
+#
+# GURUH: containers
+# DARAJA: info / info
+# KUTISH VAQTI: darhol
+#
+# QISQACHA TAVSIF:
+#   Bu ogohlantirish emas, axborot: yangi versiya deploy qilindi.
+#
+# QACHON ISHGA TUSHADI?
+#   Konteyner yangi image bilan ishga tushdi (oxirgi 2 daqiqada).
+#
+# BU NIMANI ANGLATADI?
+#   Bu ogohlantirish emas, axborot: yangi versiya deploy qilindi.
+#
+# NIMA UCHUN KERAK?
+#   Agar deploy'dan keyin boshqa alertlar yonsa, birinchi gumon shu
+#   deploy bo'ladi.
+#
+# NIMA QILISH KERAK?
+#   Hech narsa qilish shart emas. Agar keyin muammolar chiqsa, oldingi
+#   versiyaga qaytarishni ko'rib chiqing.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (count by (name, image) (container_last_seen{name!="", image!=""})
+#   unless count by (name, image) (container_last_seen{name!="",
+#   image!=""} offset 10m)) and on (name) (time() -
+#   container_start_time_seconds{name!=""} < 120)
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 10. ALERT: DiskSmartFailed
+# ========================================================================
+#
+# GURUH: hardware
+# DARAJA: critical / P2
+# KUTISH VAQTI: darhol
+#
+# QISQACHA TAVSIF:
+#   Disk o'zi nosozligini bildirmoqda, u yaqin orada butunlay ishdan
+#   chiqishi mumkin.
+#
+# QACHON ISHGA TUSHADI?
+#   Disk SMART holati 'failed' (0).
+#
+# BU NIMANI ANGLATADI?
+#   Disk o'zi nosozligini bildirmoqda, u yaqin orada butunlay ishdan
+#   chiqishi mumkin.
+#
+# NIMA UCHUN KERAK?
+#   Ma'lumotlarni yo'qotishdan oldin diskni almashtirish uchun.
+#
+# NIMA QILISH KERAK?
+#   Darhol ma'lumotlarning zaxira nusxasini oling va diskni
+#   almashtiring. Tekshirish: smartctl -a /dev/<disk>.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   smartctl_device_smart_status == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 11. ALERT: DiskTemperatureHigh
+# ========================================================================
+#
+# GURUH: hardware
+# DARAJA: warning / P3
+# KUTISH VAQTI: 10 daq
+#
+# QISQACHA TAVSIF:
+#   Disk qizib ketmoqda, bu uning umrini qisqartiradi.
+#
+# QACHON ISHGA TUSHADI?
+#   Disk harorati 10 daqiqa davomida 55°C dan yuqori.
+#
+# BU NIMANI ANGLATADI?
+#   Disk qizib ketmoqda, bu uning umrini qisqartiradi.
+#
+# NIMA UCHUN KERAK?
+#   Jihoz ishdan chiqishining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Ventilyatorlar, havo aylanishi va server xonasidagi haroratni
+#   tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   smartctl_device_temperature{temperature_type="current"} > 55
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 12. ALERT: SsdWearHigh
+# ========================================================================
+#
+# GURUH: hardware
+# DARAJA: warning / P3
+# KUTISH VAQTI: darhol
+#
+# QISQACHA TAVSIF:
+#   SSD resursi deyarli tugagan.
+#
+# QACHON ISHGA TUSHADI?
+#   SSD eskirishi 90% dan oshdi.
+#
+# BU NIMANI ANGLATADI?
+#   SSD resursi deyarli tugagan.
+#
+# NIMA UCHUN KERAK?
+#   Disk 100% ga yetib ishdan chiqishidan oldin almashtirishni
+#   rejalashtirish uchun.
+#
+# NIMA QILISH KERAK?
+#   Yangi SSD buyurtma qiling va almashtirishni rejalashtiring. Zaxira
+#   nusxalar dolzarbligini tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   smartctl_device_percentage_used > 90
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 13. ALERT: SpeedtestFailing
+# ========================================================================
+#
+# GURUH: hardware
+# DARAJA: warning / P3
+# KUTISH VAQTI: darhol
+#
+# QISQACHA TAVSIF:
+#   Internet ishlamayapti yoki speedtest-exporter buzilgan.
+#
+# QACHON ISHGA TUSHADI?
+#   1 soat davomida birorta ham muvaffaqiyatli internet tezlik testi
+#   bo'lmadi.
+#
+# BU NIMANI ANGLATADI?
+#   Internet ishlamayapti yoki speedtest-exporter buzilgan.
+#
+# NIMA UCHUN KERAK?
+#   Internet aloqasi muammolarini aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Internetni tekshiring. Exporter loglari: docker compose logs
+#   speedtest-exporter.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max_over_time(speedtest_up[1h]) == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 14. ALERT: LogErrorRatioHigh
+# ========================================================================
+#
+# GURUH: log-metrics
+# DARAJA: warning / P3
+# KUTISH VAQTI: 10 daq
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Servisda nimadir takroriy ravishda buzilmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Servis loglarining 20% dan ko'prog'i 10 daqiqa davomida
+#   error/fatal/panic qatorlari.
+#
+# BU NIMANI ANGLATADI?
+#   Servisda nimadir takroriy ravishda buzilmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Tashqi tomondan ko'rinmaydigan ichki xatolarni topish uchun.
+#
+# NIMA QILISH KERAK?
+#   Grafana → Logs bo'limida shu servisning xato qatorlarini oching va
+#   sababini aniqlang.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   service:log_error_ratio:rate5m * 100 > 20 and on (service) sum by
+#   (service) (service_level:log_lines:rate5m) > 0.1
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 15. ALERT: VectorLogsDropped
+# ========================================================================
+#
+# GURUH: logs-pipeline
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Log qatorlari yo'qolmoqda, log asosidagi alertlar ularni ko'rmaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   Vector loglarni VictoriaLogs'ga yubormasdan tashlab yubormoqda (5
+#   daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Log qatorlari yo'qolmoqda, log asosidagi alertlar ularni ko'rmaydi.
+#
+# NIMA UCHUN KERAK?
+#   Loglar to'liq yig'ilishiga ishonch hosil qilish uchun.
+#
+# NIMA QILISH KERAK?
+#   Vector loglarini tekshiring: make logs s=vector.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum(rate(vector_component_discarded_events_total{component_id="victorialogs",
+#   intentional="false"}[5m])) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 16. ALERT: VectorCannotPush
+# ========================================================================
+#
+# GURUH: logs-pipeline
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Loglar disk buferida kutmoqda va kechikib keladi; bufer to'lsa,
+#   yo'qoladi.
+#
+# QACHON ISHGA TUSHADI?
+#   Vector VictoriaLogs'ga loglarni yubora olmayapti (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Loglar disk buferida kutmoqda va kechikib keladi; bufer to'lsa,
+#   yo'qoladi.
+#
+# NIMA UCHUN KERAK?
+#   Log yig'ish zanjiridagi uzilishni aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   VictoriaLogs ishlayotganini tekshiring: make logs s=victorialogs.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum(rate(vector_component_errors_total{component_id="victorialogs"}[5m]))
+#   > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 17. ALERT: LogsNotIngested
+# ========================================================================
+#
+# GURUH: logs-pipeline
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Loglar umuman kelmayapti: log qidiruv va log alertlari ko'r.
+#
+# QACHON ISHGA TUSHADI?
+#   VictoriaLogs 15 daqiqa davomida birorta ham log qabul qilmadi.
+#
+# BU NIMANI ANGLATADI?
+#   Loglar umuman kelmayapti: log qidiruv va log alertlari ko'r.
+#
+# NIMA UCHUN KERAK?
+#   Monitoringning log qismi ishlamay qolganini bilish uchun.
+#
+# NIMA QILISH KERAK?
+#   Vector'ni tekshiring: make logs s=vector.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum(rate(vl_rows_ingested_total[15m])) == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 18. ALERT: VmalertRuleErrors
+# ========================================================================
+#
+# GURUH: logs-pipeline
+# DARAJA: warning / P3
+# KUTISH VAQTI: darhol
+#
+# QISQACHA TAVSIF:
+#   Qoida hisoblanmayapti (query xatosi yoki baza javob bermadi), demak
+#   u yona olmaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   vmalert qoidalaridan biri oxirgi 5 daqiqada xato bilan bajarildi.
+#
+# BU NIMANI ANGLATADI?
+#   Qoida hisoblanmayapti (query xatosi yoki baza javob bermadi), demak
+#   u yona olmaydi.
+#
+# NIMA UCHUN KERAK?
+#   Alertlar 'jim' ishlamay qolishining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   vmalert loglarida qoida xatosini ko'ring. Restart paytidagi qisqa
+#   xatolar normal holat.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (alertname)
+#   (increase(vmalert_alerting_rules_errors_total[5m])) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 19. ALERT: LogSilence
+# ========================================================================
+#
+# GURUH: logs-pipeline
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Servis osilib qolgan (hang/deadlock) bo'lishi mumkin.
+#
+# QACHON ISHGA TUSHADI?
+#   Odatda log yozadigan va ishlab turgan servisdan 30 daqiqa log
+#   kelmadi.
+#
+# BU NIMANI ANGLATADI?
+#   Servis osilib qolgan (hang/deadlock) bo'lishi mumkin.
+#
+# NIMA UCHUN KERAK?
+#   Ishlayotgandek ko'rinadigan, lekin aslida to'xtab qolgan servislarni
+#   topish uchun.
+#
+# NIMA QILISH KERAK?
+#   Servis javob berayotganini tekshiring. Javob bermasa, qayta ishga
+#   tushiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (avg_over_time((sum by (service) (service_level:log_lines:rate5m) >
+#   bool 0)[24h:5m]) > 0.5) and on (service) (sum by (service)
+#   (max_over_time(service_level:log_lines:rate5m[30m])) == 0) and on
+#   (service) label_replace(max by
+#   (container_label_com_docker_compose_service) (time() -
+#   container_last_seen{name!=""} < 60), "service", "$1",
+#   "container_label_com_docker_compose_service", "(.+)")
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 20. ALERT: Watchdog
+# ========================================================================
+#
+# GURUH: meta
+# DARAJA: none
+# KUTISH VAQTI: darhol
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Bu maxsus 'yurak urishi' alerti: alertlar zanjiri boshidan
+#   oxirigacha ishlayotganini isbotlaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   Har doim yonib turadi (vector(1)).
+#
+# BU NIMANI ANGLATADI?
+#   Bu maxsus 'yurak urishi' alerti: alertlar zanjiri boshidan
+#   oxirigacha ishlayotganini isbotlaydi.
+#
+# NIMA UCHUN KERAK?
+#   Agar u kelmay qolsa, monitoringning o'zi buzilgan va boshqa alertlar
+#   ham kelmaydi.
+#
+# NIMA QILISH KERAK?
+#   Bu alertni O'CHIRMANG. Uning yo'qolishini WatchdogMissing alerti
+#   kuzatadi.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   vector(1)
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 21. ALERT: PrometheusRemoteWriteFailing
+# ========================================================================
+#
+# GURUH: meta
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Uzoq muddatli tarix va alertlar uchun ma'lumotlar yo'qolmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Prometheus VictoriaMetrics'ga ma'lumot yozishda xato bermoqda (5
+#   daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Uzoq muddatli tarix va alertlar uchun ma'lumotlar yo'qolmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Metrikalar saqlanishini kafolatlash uchun.
+#
+# NIMA QILISH KERAK?
+#   VictoriaMetrics'ni tekshiring: make logs s=victoriametrics.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   rate(prometheus_remote_storage_samples_failed_total[5m]) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 22. ALERT: PrometheusRemoteWriteBehind
+# ========================================================================
+#
+# GURUH: meta
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Metrikalar VictoriaMetrics'ga kechikib yetib bormoqda, alertlar ham
+#   kechikib yonadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Prometheus remote_write 120 soniyadan ko'proq orqada qolmoqda.
+#
+# BU NIMANI ANGLATADI?
+#   Metrikalar VictoriaMetrics'ga kechikib yetib bormoqda, alertlar ham
+#   kechikib yonadi.
+#
+# NIMA UCHUN KERAK?
+#   Alertlar o'z vaqtida ishlashi uchun.
+#
+# NIMA QILISH KERAK?
+#   Odatda VictoriaMetrics sekin yoki server haddan tashqari yuklangan.
+#   CPU/RAM/diskni tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (prometheus_remote_storage_highest_timestamp_in_seconds -
+#   ignoring(remote_name, url) group_right
+#   prometheus_remote_storage_queue_highest_sent_timestamp_seconds) >
+#   120
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 23. ALERT: PrometheusConfigReloadFailed
+# ========================================================================
+#
+# GURUH: meta
+# DARAJA: critical / P2
+# KUTISH VAQTI: 1 daq
+#
+# QISQACHA TAVSIF:
+#   prometheus.yml yoki targets fayli noto'g'ri; Prometheus eski
+#   sozlamada ishlamoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Prometheus konfiguratsiyasini qayta yuklash muvaffaqiyatsiz (1
+#   daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   prometheus.yml yoki targets fayli noto'g'ri; Prometheus eski
+#   sozlamada ishlamoqda.
+#
+# NIMA UCHUN KERAK?
+#   Sozlamadagi xato tufayli o'zgarishlar kuchga kirmay qolganini bilish
+#   uchun.
+#
+# NIMA QILISH KERAK?
+#   Xatoni ko'ring: make logs s=prometheus. Faylni tuzating va qayta
+#   yuklang.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   prometheus_config_last_reload_successful == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 24. ALERT: RuleEvaluationFailing
+# ========================================================================
+#
+# GURUH: meta
+# DARAJA: warning / P3
+# KUTISH VAQTI: darhol
+#
+# QISQACHA TAVSIF:
+#   Shu guruhdagi alertlar yona olmaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   vmalert guruhida 5 daqiqada qoidalarni bajarish xatolari bor.
+#
+# BU NIMANI ANGLATADI?
+#   Shu guruhdagi alertlar yona olmaydi.
+#
+# NIMA UCHUN KERAK?
+#   Monitoringning 'ko'r' joylarini aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   vmalert loglaridan guruh va xato sababini toping, qoidani tuzating.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (instance, group)
+#   (increase(vmalert_execution_errors_total[5m])) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 25. ALERT: VmalertNotifierFailing
+# ========================================================================
+#
+# GURUH: meta
+# DARAJA: critical / P2
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Hozir birorta ham alert Telegram'ga yetib bormayapti.
+#
+# QACHON ISHGA TUSHADI?
+#   vmalert Alertmanager'ga alert yubora olmayapti (2 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Hozir birorta ham alert Telegram'ga yetib bormayapti.
+#
+# NIMA UCHUN KERAK?
+#   Xabarnomalar zanjiridagi uzilishni aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Alertmanager'ni tekshiring: make logs s=alertmanager.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (instance) (rate(vmalert_alerts_send_errors_total[5m])) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 26. ALERT: AlertmanagerNotificationsFailing
+# ========================================================================
+#
+# GURUH: meta
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Alert xabarlari Telegram (yoki boshqa kanal)ga yetib bormayapti.
+#
+# QACHON ISHGA TUSHADI?
+#   Alertmanager xabarnoma yubora olmayapti (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Alert xabarlari Telegram (yoki boshqa kanal)ga yetib bormayapti.
+#
+# NIMA UCHUN KERAK?
+#   Jamoa alertlardan bexabar qolmasligi uchun.
+#
+# NIMA QILISH KERAK?
+#   Odatda sabab: bot token bekor qilingan, chat_id yoki topic id
+#   noto'g'ri. Ko'ring: make logs s=alertmanager.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   rate(alertmanager_notifications_failed_total[5m]) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 27. ALERT: TargetDown
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: critical / P2
+# KUTISH VAQTI: 1 daq
+#
+# QISQACHA TAVSIF:
+#   Exporter yoki ilova ishlamayapti yoki unga ulanib bo'lmayapti.
+#
+# QACHON ISHGA TUSHADI?
+#   Prometheus 1 daqiqa davomida targetdan metrika ololmayapti (up ==
+#   0).
+#
+# BU NIMANI ANGLATADI?
+#   Exporter yoki ilova ishlamayapti yoki unga ulanib bo'lmayapti.
+#
+# NIMA UCHUN KERAK?
+#   Servisning o'zi ishlashi mumkin, lekin uning alertlari 'ko'r' bo'lib
+#   qoladi.
+#
+# NIMA QILISH KERAK?
+#   Exporter/ilova ishlayotganini, port ochiqligini va tarmoqni
+#   tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   up{job!~"prometheus|victoriametrics|victorialogs|vector|vmalert|tempo|alertmanager"}
+#   == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 28. ALERT: HighCpu
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Server band, so'rovlar sekinlashadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Serverda CPU yuklamasi 5 daqiqa davomida 90% dan yuqori.
+#
+# BU NIMANI ANGLATADI?
+#   Server band, so'rovlar sekinlashadi.
+#
+# NIMA UCHUN KERAK?
+#   Unumdorlik muammosini oldindan sezish uchun.
+#
+# NIMA QILISH KERAK?
+#   Docker dashboardida eng ko'p CPU ishlatayotgan konteynerlarni
+#   toping. Serverda: top yoki htop.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   100 - avg by (instance)
+#   (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 90
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 29. ALERT: HighMemory
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Xotira zaxirasi kam qoldi.
+#
+# QACHON ISHGA TUSHADI?
+#   RAM ishlatilishi 5 daqiqa davomida 90% dan yuqori.
+#
+# BU NIMANI ANGLATADI?
+#   Xotira zaxirasi kam qoldi.
+#
+# NIMA UCHUN KERAK?
+#   OOM (xotira tugashi) holatidan oldin ogohlantirish uchun.
+#
+# NIMA QILISH KERAK?
+#   Docker dashboardida eng katta konteynerlarni toping. Serverda: free
+#   -h, docker stats.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) *
+#   100 > 90
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 30. ALERT: MemoryCritical
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   5% dan kam RAM qoldi: tizim jarayonlarni majburan o'chira boshlaydi
+#   (OOM killer).
+#
+# QACHON ISHGA TUSHADI?
+#   RAM ishlatilishi 5 daqiqa davomida 95% dan yuqori.
+#
+# BU NIMANI ANGLATADI?
+#   5% dan kam RAM qoldi: tizim jarayonlarni majburan o'chira boshlaydi
+#   (OOM killer).
+#
+# NIMA UCHUN KERAK?
+#   Servislar kutilmaganda yiqilishining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Eng katta konteynerlarni topib, qayta ishga tushiring yoki ularga
+#   xotira limiti qo'ying.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) *
+#   100 > 95
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 31. ALERT: CpuCritical
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: critical / P2
+# KUTISH VAQTI: 15 daq
+#
+# QISQACHA TAVSIF:
+#   Server to'liq band: undagi barcha servislar sekinlashgan.
+#
+# QACHON ISHGA TUSHADI?
+#   CPU yuklamasi 15 daqiqa davomida 95% dan yuqori.
+#
+# BU NIMANI ANGLATADI?
+#   Server to'liq band: undagi barcha servislar sekinlashgan.
+#
+# NIMA UCHUN KERAK?
+#   Uzoq davom etayotgan ortiqcha yuklamani aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Eng band konteynerlarni toping, ularni cheklang yoki boshqa serverga
+#   ko'chiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   100 - avg by (instance)
+#   (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 95
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 32. ALERT: SwapHigh
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Serverda RAM yetishmayapti, hamma narsa sekinroq ishlaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   Swap'ning 50% dan ko'prog'i 15 daqiqa davomida ishlatilmoqda.
+#
+# BU NIMANI ANGLATADI?
+#   Serverda RAM yetishmayapti, hamma narsa sekinroq ishlaydi.
+#
+# NIMA UCHUN KERAK?
+#   Xotira yetishmovchiligini erta aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   free -h va top bilan xotira iste'molchilarini toping. RAM qo'shing
+#   yoki konteynerlarni boshqa serverga ko'chiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (1 - node_memory_SwapFree_bytes / node_memory_SwapTotal_bytes) * 100
+#   > 50 and node_memory_SwapTotal_bytes > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 33. ALERT: DiskAlmostFull
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Disk to'lib bormoqda. 100% da bazalar va loglar yozishni to'xtatadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Asosiy disk ( / ) 85% dan ko'proq to'lgan (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Disk to'lib bormoqda. 100% da bazalar va loglar yozishni to'xtatadi.
+#
+# NIMA UCHUN KERAK?
+#   Disk to'lib, servislar to'xtashining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Joy bo'shating: docker system df, docker system prune, eski loglar
+#   va ishlatilmaydigan volume'larni o'chiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   instance:node_filesystem_root_used:percent > 85
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 34. ALERT: DiskWillFillIn24h
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: critical / P2
+# KUTISH VAQTI: 30 daq
+#
+# QISQACHA TAVSIF:
+#   Disk tez to'lmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Oxirgi 6 soatdagi tezlik bo'yicha disk 24 soat ichida to'ladi (30
+#   daqiqa tasdiqlangan).
+#
+# BU NIMANI ANGLATADI?
+#   Disk tez to'lmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Disk to'lishidan bir kun oldin chora ko'rishga vaqt berish uchun.
+#
+# NIMA QILISH KERAK?
+#   O'sib borayotgan loglar, volume'lar yoki image'larni toping: docker
+#   system df, du -sh.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max by (instance, device) (
+#   predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|erofs|squashfs|fakeowner|nsfs|ramfs|devtmpfs|fuse.*",
+#   mountpoint!~"/etc/.+|/oldroot.*|/host_mnt.*|/run.*|/boot.*"}[6h], 24
+#   * 3600) < 0   and
+#   node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|erofs|squashfs|fakeowner|nsfs|ramfs|devtmpfs|fuse.*",
+#   mountpoint!~"/etc/.+|/oldroot.*|/host_mnt.*|/run.*|/boot.*"} /
+#   node_filesystem_size_bytes{fstype!~"tmpfs|overlay|erofs|squashfs|fakeowner|nsfs|ramfs|devtmpfs|fuse.*",
+#   mountpoint!~"/etc/.+|/oldroot.*|/host_mnt.*|/run.*|/boot.*"} < 0.4 )
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 35. ALERT: DiskWillFillIn4h
+# ========================================================================
+#
+# GURUH: node
+# DARAJA: critical / P1
+# KUTISH VAQTI: 10 daq
+#
+# QISQACHA TAVSIF:
+#   Disk juda tez to'lmoqda, yaqin orada unga yozadigan servislar ishdan
+#   chiqadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Oxirgi 1 soatdagi tezlik bo'yicha disk 4 soat ichida to'ladi.
+#
+# BU NIMANI ANGLATADI?
+#   Disk juda tez to'lmoqda, yaqin orada unga yozadigan servislar ishdan
+#   chiqadi.
+#
+# NIMA UCHUN KERAK?
+#   Shoshilinch chora ko'rish uchun (P1).
+#
+# NIMA QILISH KERAK?
+#   Hozir nima o'sayotganini toping: docker system df, du -sh
+#   /var/lib/docker/*. Darhol joy bo'shating.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max by (instance, device) (
+#   predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|erofs|squashfs|fakeowner|nsfs|ramfs|devtmpfs|fuse.*",
+#   mountpoint!~"/etc/.+|/oldroot.*|/host_mnt.*|/run.*|/boot.*"}[1h], 4
+#   * 3600) < 0   and
+#   node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|erofs|squashfs|fakeowner|nsfs|ramfs|devtmpfs|fuse.*",
+#   mountpoint!~"/etc/.+|/oldroot.*|/host_mnt.*|/run.*|/boot.*"} /
+#   node_filesystem_size_bytes{fstype!~"tmpfs|overlay|erofs|squashfs|fakeowner|nsfs|ramfs|devtmpfs|fuse.*",
+#   mountpoint!~"/etc/.+|/oldroot.*|/host_mnt.*|/run.*|/boot.*"} < 0.2 )
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 36. ALERT: PostgresDown
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: critical / P1
+# KUTISH VAQTI: 1 daq
+#
+# QISQACHA TAVSIF:
+#   Baza ishlamayapti yoki exporter sozlamasi (DSN: host, port, parol)
+#   noto'g'ri.
+#
+# QACHON ISHGA TUSHADI?
+#   PostgreSQL exporter 1 daqiqa davomida bazaga ulana olmayapti (pg_up
+#   == 0).
+#
+# BU NIMANI ANGLATADI?
+#   Baza ishlamayapti yoki exporter sozlamasi (DSN: host, port, parol)
+#   noto'g'ri.
+#
+# NIMA UCHUN KERAK?
+#   Bazaga bog'liq barcha ilovalar ishlamay qolishini darhol bilish
+#   uchun.
+#
+# NIMA QILISH KERAK?
+#   Baza ishlayotganini tekshiring. Exporter loglari: make logs
+#   s=postgres-exporter-1 (yoki -2).
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   pg_up == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 37. ALERT: PostgresTooManyConnections
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   100% ga yetganda yangi ulanishlar rad etiladi va ilovalar xato
+#   beradi.
+#
+# QACHON ISHGA TUSHADI?
+#   Ulanishlar soni max_connections'ning 80% dan oshdi (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   100% ga yetganda yangi ulanishlar rad etiladi va ilovalar xato
+#   beradi.
+#
+# NIMA UCHUN KERAK?
+#   Ulanishlar tugab qolishining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Ulanishlar oqishini (connection leak) qidiring yoki PgBouncer kabi
+#   pooler qo'shing.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (instance) (pg_stat_activity_count) / on (instance) max by
+#   (instance) (pg_settings_max_connections) * 100 > 80
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 38. ALERT: PostgresLongTransaction
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Uzoq tranzaksiyalar qulflarni (lock) ushlab turadi va VACUUM'ni
+#   bloklaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   Faol tranzaksiya 5 daqiqadan (300 s) ko'proq ochiq turibdi.
+#
+# BU NIMANI ANGLATADI?
+#   Uzoq tranzaksiyalar qulflarni (lock) ushlab turadi va VACUUM'ni
+#   bloklaydi.
+#
+# NIMA UCHUN KERAK?
+#   Baza sekinlashishi va shishishining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Topish: SELECT pid, now()-xact_start, query FROM pg_stat_activity
+#   ORDER BY xact_start LIMIT 5;
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max by (instance, datname)
+#   (pg_stat_activity_max_tx_duration{state!="idle"}) > 300
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 39. ALERT: PostgresReplicationLag
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Replikadan o'qilgan ma'lumotlar eskirgan; failover bo'lsa, farq
+#   yo'qoladi.
+#
+# QACHON ISHGA TUSHADI?
+#   Replika asosiy bazadan 30 soniyadan ko'proq orqada (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Replikadan o'qilgan ma'lumotlar eskirgan; failover bo'lsa, farq
+#   yo'qoladi.
+#
+# NIMA UCHUN KERAK?
+#   Ma'lumotlar yo'qolishi va eski ma'lumot ko'rsatilishining oldini
+#   olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Replika serverining tarmog'i, disk va yuklamasini tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   pg_replication_lag_seconds > 30
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 40. ALERT: PostgresDeadlocks
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: darhol
+#
+# QISQACHA TAVSIF:
+#   Har safar PostgreSQL bitta tranzaksiyani o'chirdi va ilova xato
+#   oldi.
+#
+# QACHON ISHGA TUSHADI?
+#   Oxirgi 10 daqiqada deadlock bo'ldi.
+#
+# BU NIMANI ANGLATADI?
+#   Har safar PostgreSQL bitta tranzaksiyani o'chirdi va ilova xato
+#   oldi.
+#
+# NIMA UCHUN KERAK?
+#   Ilovadagi qulflash xatolarini aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Dasturchilarga xabar bering: ilova qatorlarni bir xil tartibda
+#   qulflashi kerak.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   increase(pg_stat_database_deadlocks[10m]) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 41. ALERT: PostgresCacheHitLow
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+#
+# QISQACHA TAVSIF:
+#   So'rovlar ma'lumotni xotiradan emas, diskdan o'qimoqda, ya'ni
+#   sekinroq.
+#
+# QACHON ISHGA TUSHADI?
+#   Kesh hit ulushi 15 daqiqa davomida 90% dan past.
+#
+# BU NIMANI ANGLATADI?
+#   So'rovlar ma'lumotni xotiradan emas, diskdan o'qimoqda, ya'ni
+#   sekinroq.
+#
+# NIMA UCHUN KERAK?
+#   Baza unumdorligini optimallashtirish uchun.
+#
+# NIMA QILISH KERAK?
+#   shared_buffers sozlamasini va diskdan eng ko'p o'qiydigan querylarni
+#   tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (instance, datname) (rate(pg_stat_database_blks_hit[10m]))
+#   / (sum by (instance, datname) (rate(pg_stat_database_blks_hit[10m]))
+#   + sum by (instance, datname)
+#   (rate(pg_stat_database_blks_read[10m]))) < 0.9 and sum by (instance,
+#   datname) (rate(pg_stat_database_blks_hit[10m]) +
+#   rate(pg_stat_database_blks_read[10m])) > 100
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 42. ALERT: PostgresIdleInTransaction
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 1 daq
+#
+# QISQACHA TAVSIF:
+#   Ilova COMMIT qilishni unutgan; qulflar ushlanib turibdi.
+#
+# QACHON ISHGA TUSHADI?
+#   Ilova sessiyasi tranzaksiya ichida 5 daqiqadan ko'proq bo'sh
+#   turibdi.
+#
+# BU NIMANI ANGLATADI?
+#   Ilova COMMIT qilishni unutgan; qulflar ushlanib turibdi.
+#
+# NIMA UCHUN KERAK?
+#   Qulflar va bazaning shishishini oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   Ilovadagi yetishmayotgan COMMIT'ni tuzating yoki
+#   idle_in_transaction_session_timeout'ni sozlang.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max by (instance, application, datname)
+#   (pg_app_activity_max_idle_tx_seconds) > 300
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 43. ALERT: PostgresBlockedSessions
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Bir so'rov boshqalarni bloklamoqda, ilova 'qotib' qoladi.
+#
+# QACHON ISHGA TUSHADI?
+#   Sessiyalar 60 soniyadan ko'proq qulf kutmoqda (2 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Bir so'rov boshqalarni bloklamoqda, ilova 'qotib' qoladi.
+#
+# NIMA UCHUN KERAK?
+#   Bloklovchi so'rovni tez topish uchun.
+#
+# NIMA QILISH KERAK?
+#   Topish: SELECT pid, pg_blocking_pids(pid), query FROM
+#   pg_stat_activity WHERE cardinality(pg_blocking_pids(pid)) > 0;
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max by (instance, application, datname)
+#   (pg_app_blocked_max_wait_seconds) > 60
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 44. ALERT: PostgresSlowStatements
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 10 daq
+#
+# QISQACHA TAVSIF:
+#   So'rovlarning 5% i juda sekin bajarilmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Ilova so'rovlarining p95 vaqti 500 ms dan oshdi (10 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   So'rovlarning 5% i juda sekin bajarilmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Sekin so'rovlarni topib, optimallashtirish uchun.
+#
+# NIMA QILISH KERAK?
+#   Dashboarddagi 'Top queries' bo'limini ko'ring, indekslar qo'shishni
+#   ko'rib chiqing.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   histogram_quantile(0.95, sum by (le, pg_app, pg_db)
+#   (rate(vector_postgres_statement_duration_seconds_bucket{pg_app!~"\\[unknown\\]|psql"}[5m])))
+#   * 1000 > 500
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 45. ALERT: PostgresXidWraparound
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: critical / P1
+# KUTISH VAQTI: 30 daq
+#
+# QISQACHA TAVSIF:
+#   Autovacuum eski qatorlarni 'muzlatmayapti'. 2.1 milliardga yetganda
+#   baza faqat o'qish rejimiga o'tadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Bazadagi XID yoshi 1 milliarddan oshdi (30 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Autovacuum eski qatorlarni 'muzlatmayapti'. 2.1 milliardga yetganda
+#   baza faqat o'qish rejimiga o'tadi.
+#
+# NIMA UCHUN KERAK?
+#   Bazaning to'liq to'xtashini oldini olish uchun (P1).
+#
+# NIMA QILISH KERAK?
+#   VACUUM FREEZE bajaring, uzoq tranzaksiyalar va eskirgan replication
+#   slot'larni qidiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max by (instance, datname)
+#   (pg_database_wraparound_age_datfrozenxid_seconds) > 1000000000
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 46. ALERT: PostgresTableBloat
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 30 daq
+#
+# QISQACHA TAVSIF:
+#   Autovacuum bu jadvalda orqada qolmoqda, jadval shishmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Jadvaldagi o'lik qatorlar 20% dan ko'p va 10 000 dan oshiq (30
+#   daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Autovacuum bu jadvalda orqada qolmoqda, jadval shishmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Disk joyi va so'rovlar tezligini saqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Uzoq tranzaksiyalar va autovacuum sozlamalarini tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   pg_table_dead_tuples / (pg_table_live_tuples + pg_table_dead_tuples)
+#   > 0.2 and pg_table_dead_tuples > 10000
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 47. ALERT: PostgresTempFiles
+# ========================================================================
+#
+# GURUH: postgres
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+#
+# QISQACHA TAVSIF:
+#   So'rovlar saralash/hash uchun xotira yetmay, diskdan foydalanmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Vaqtinchalik fayllarga yozish 10 MB/s dan oshdi (15 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   So'rovlar saralash/hash uchun xotira yetmay, diskdan foydalanmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Sekin so'rovlarni aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Bu so'rovlar uchun work_mem'ni oshiring yoki indekslar qo'shing.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (instance, datname) (rate(pg_stat_database_temp_bytes[10m]))
+#   > 10 * 1024 * 1024
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 48. ALERT: NginxDown
+# ========================================================================
+#
+# GURUH: proxies
+# DARAJA: critical / P1
+# KUTISH VAQTI: 1 daq
+#
+# QISQACHA TAVSIF:
+#   Nginx ishlamayapti (uning orqasidagi barcha saytlar ham ishlamaydi)
+#   yoki stub_status o'chirilgan.
+#
+# QACHON ISHGA TUSHADI?
+#   Nginx exporter 1 daqiqa davomida stub_status sahifasini o'qiy
+#   olmayapti.
+#
+# BU NIMANI ANGLATADI?
+#   Nginx ishlamayapti (uning orqasidagi barcha saytlar ham ishlamaydi)
+#   yoki stub_status o'chirilgan.
+#
+# NIMA UCHUN KERAK?
+#   Saytlar ommaviy ishlamay qolishini darhol bilish uchun (P1).
+#
+# NIMA QILISH KERAK?
+#   Nginx holatini tekshiring: systemctl status nginx yoki docker ps.
+#   Konfiguratsiyani tekshiring: nginx -t.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   nginx_up == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 49. ALERT: SiteDown
+# ========================================================================
+#
+# GURUH: sites
+# DARAJA: critical / P1
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Foydalanuvchilar saytni ocha olmaydi (timeout, xato status, DNS yoki
+#   TLS muammosi).
+#
+# QACHON ISHGA TUSHADI?
+#   Sayt 2 daqiqa davomida muvaffaqiyatli javob bermadi (blackbox HTTP).
+#
+# BU NIMANI ANGLATADI?
+#   Foydalanuvchilar saytni ocha olmaydi (timeout, xato status, DNS yoki
+#   TLS muammosi).
+#
+# NIMA UCHUN KERAK?
+#   Sayt ishlamay qolganini birinchi bo'lib bilish uchun (P1).
+#
+# NIMA QILISH KERAK?
+#   Ilova konteynerini va uning oldidagi proksini (Nginx/Traefik)
+#   tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   probe_success{job="blackbox-http"} == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 50. ALERT: SiteSlow
+# ========================================================================
+#
+# GURUH: sites
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Sayt sekin ochilmoqda (DNS + ulanish + TLS + javob).
+#
+# QACHON ISHGA TUSHADI?
+#   Saytning to'liq javob vaqti 5 daqiqa davomida 3 soniyadan ko'p.
+#
+# BU NIMANI ANGLATADI?
+#   Sayt sekin ochilmoqda (DNS + ulanish + TLS + javob).
+#
+# NIMA UCHUN KERAK?
+#   Foydalanuvchilar sezadigan sekinlikni aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Ilovaning eng sekin endpointlari va bazani tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   probe_duration_seconds{job="blackbox-http"} > 3
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 51. ALERT: SslExpiresSoon
+# ========================================================================
+#
+# GURUH: sites
+# DARAJA: warning / P3
+# KUTISH VAQTI: 1 soat
+#
+# QISQACHA TAVSIF:
+#   Avtomatik yangilanish hali amalga oshmagan.
+#
+# QACHON ISHGA TUSHADI?
+#   SSL sertifikat muddati tugashiga 14 kundan kam qoldi.
+#
+# BU NIMANI ANGLATADI?
+#   Avtomatik yangilanish hali amalga oshmagan.
+#
+# NIMA UCHUN KERAK?
+#   Sertifikat muddati o'tib, sayt bloklanishining oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   certbot yoki proksining ACME loglarini tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (probe_ssl_earliest_cert_expiry{job=~"blackbox-(http|tls)"} -
+#   time()) / 86400 < 14
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 52. ALERT: SslExpiresCritical
+# ========================================================================
+#
+# GURUH: sites
+# DARAJA: critical / P2
+# KUTISH VAQTI: 10 daq
+#
+# QISQACHA TAVSIF:
+#   Avtomatik yangilanish ishlamayapti; muddat tugagach brauzerlar
+#   saytni bloklaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   SSL sertifikat muddati tugashiga 3 kundan kam qoldi.
+#
+# BU NIMANI ANGLATADI?
+#   Avtomatik yangilanish ishlamayapti; muddat tugagach brauzerlar
+#   saytni bloklaydi.
+#
+# NIMA UCHUN KERAK?
+#   Shoshilinch chora ko'rish uchun.
+#
+# NIMA QILISH KERAK?
+#   Sertifikatni hozir qo'lda yangilang (masalan, certbot renew).
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (probe_ssl_earliest_cert_expiry{job=~"blackbox-(http|tls)"} -
+#   time()) / 86400 < 3
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 53. ALERT: ProbeDown
+# ========================================================================
+#
+# GURUH: sites
+# DARAJA: critical / P1
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Port yopiq, TLS ulanish xato, host ping'ga javob bermayapti yoki DNS
+#   server javob bermayapti.
+#
+# QACHON ISHGA TUSHADI?
+#   TCP/TLS/ICMP/DNS tekshiruvi 2 daqiqa davomida muvaffaqiyatsiz.
+#
+# BU NIMANI ANGLATADI?
+#   Port yopiq, TLS ulanish xato, host ping'ga javob bermayapti yoki DNS
+#   server javob bermayapti.
+#
+# NIMA UCHUN KERAK?
+#   Sayt bo'lmagan servislar va tarmoq qurilmalari ishlashini nazorat
+#   qilish uchun.
+#
+# NIMA QILISH KERAK?
+#   Shu servisni va unga boradigan tarmoqni tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   probe_success{job=~"blackbox-(tcp|tls|icmp|dns)"} == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 54. ALERT: SloFastBurn
+# ========================================================================
+#
+# GURUH: slo
+# DARAJA: critical / P1
+# KUTISH VAQTI: 2 daq
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Servis mavjudligi tez pasaymoqda: shu tezlikda 30 kunlik byudjet 2
+#   kunga yetmaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   1 soat va 5 daqiqa davomida muvaffaqiyatsiz tekshiruvlar ulushi
+#   ruxsat etilganidan 14.4 baravar ko'p (maqsad 99.9%).
+#
+# BU NIMANI ANGLATADI?
+#   Servis mavjudligi tez pasaymoqda: shu tezlikda 30 kunlik byudjet 2
+#   kunga yetmaydi.
+#
+# NIMA UCHUN KERAK?
+#   Haqiqiy avariyani aniqlash uchun (P1).
+#
+# NIMA QILISH KERAK?
+#   Avariya sifatida qarang: servis va tarmoqni darhol tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (1 -
+#   avg_over_time(probe_success{job=~"blackbox-(http|tcp|tls|dns)"}[1h]))
+#   / 0.001 > 14.4 and (1 -
+#   avg_over_time(probe_success{job=~"blackbox-(http|tcp|tls|dns)"}[5m]))
+#   / 0.001 > 14.4 and on (job, instance) probe_success  # still probed:
+#   a removed target stops alerting at once
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 55. ALERT: SloSlowBurn
+# ========================================================================
+#
+# GURUH: slo
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Vaqti-vaqti bilan nosozliklar 30 kunlik 99.9% byudjetni yemoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   6 soat va 30 daqiqa davomida muvaffaqiyatsiz tekshiruvlar ulushi
+#   ruxsat etilganidan 6 baravar ko'p.
+#
+# BU NIMANI ANGLATADI?
+#   Vaqti-vaqti bilan nosozliklar 30 kunlik 99.9% byudjetni yemoqda.
+#
+# NIMA UCHUN KERAK?
+#   Vaqti-vaqti bilan yo'qolib qoladigan muammolarni topish uchun.
+#
+# NIMA QILISH KERAK?
+#   'Sakrab turuvchi' (flapping) holatlar va timeout'larni qidiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   (1 -
+#   avg_over_time(probe_success{job=~"blackbox-(http|tcp|tls|dns)"}[6h]))
+#   / 0.001 > 6 and (1 -
+#   avg_over_time(probe_success{job=~"blackbox-(http|tcp|tls|dns)"}[30m]))
+#   / 0.001 > 6 and on (job, instance) probe_success  # still probed: a
+#   removed target stops alerting at once
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 56. ALERT: MonitoringComponentDown
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: critical / P1
+# KUTISH VAQTI: 1 daq
+#
+# QISQACHA TAVSIF:
+#   Shu komponent ma'lumotlarini yig'ish to'xtagan.
+#
+# QACHON ISHGA TUSHADI?
+#   Monitoring komponentlaridan biri (Prometheus, VictoriaMetrics,
+#   VictoriaLogs, Vector, vmalert, Tempo, Alertmanager) 1 daqiqa javob
+#   bermayapti.
+#
+# BU NIMANI ANGLATADI?
+#   Shu komponent ma'lumotlarini yig'ish to'xtagan.
+#
+# NIMA UCHUN KERAK?
+#   Monitoringning o'zi ishlashiga ishonch hosil qilish uchun (P1).
+#
+# NIMA QILISH KERAK?
+#   Komponent loglarini ko'ring: make logs s=<komponent nomi>.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   up{job=~"prometheus|victoriametrics|victorialogs|vector|vmalert|tempo|alertmanager"}
+#   == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 57. ALERT: MonitoringStorageFillsIn24h
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: critical / P2
+# KUTISH VAQTI: 30 daq
+#
+# QISQACHA TAVSIF:
+#   Disk to'lgach, monitoring ma'lumot yozishni to'xtatadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Joriy tezlikda VictoriaMetrics yoki VictoriaLogs diski 24 soatda
+#   to'ladi.
+#
+# BU NIMANI ANGLATADI?
+#   Disk to'lgach, monitoring ma'lumot yozishni to'xtatadi.
+#
+# NIMA UCHUN KERAK?
+#   Monitoring tarixini yo'qotmaslik uchun.
+#
+# NIMA QILISH KERAK?
+#   Saqlash muddatini (retention) kamaytiring yoki disk qo'shing.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   predict_linear(vm_free_disk_space_bytes[6h], 86400) < 0 or
+#   predict_linear(vl_free_disk_space_bytes[6h], 86400) < 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 58. ALERT: CardinalityExplosion
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: warning / P3
+# KUTISH VAQTI: 30 daq
+#
+# QISQACHA TAVSIF:
+#   Qaysidir label cheksiz qiymatlar olmoqda: xotira va disk tez o'sadi.
+#
+# QACHON ISHGA TUSHADI?
+#   VictoriaMetrics'da soniyasiga 100 dan ortiq yangi seriya
+#   yaratilmoqda (30 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Qaysidir label cheksiz qiymatlar olmoqda: xotira va disk tez o'sadi.
+#
+# NIMA UCHUN KERAK?
+#   Monitoring bazasining haddan tashqari o'sishini oldini olish uchun.
+#
+# NIMA QILISH KERAK?
+#   VictoriaMetrics UI → Cardinality explorer orqali muammoli metrikani
+#   toping.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum(rate(vm_new_timeseries_created_total[10m])) > 100
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 59. ALERT: VictoriaMetricsSlowInserts
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+#
+# QISQACHA TAVSIF:
+#   Mavjud RAM uchun faol seriyalar juda ko'p: yozish kechikadi,
+#   so'rovlar sekinlashadi.
+#
+# QACHON ISHGA TUSHADI?
+#   Yozishlarning 10% dan ko'prog'i 'sekin' (15 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Mavjud RAM uchun faol seriyalar juda ko'p: yozish kechikadi,
+#   so'rovlar sekinlashadi.
+#
+# NIMA UCHUN KERAK?
+#   Monitoring unumdorligini saqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   RAM qo'shing yoki keraksiz metrikalarni kamaytiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum(rate(vm_slow_row_inserts_total[5m])) /
+#   sum(rate(vm_rows_added_to_storage_total[5m])) > 0.1
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 60. ALERT: AlertFlapping
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: warning / P3
+# KUTISH VAQTI: 15 daq
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Qiymat chegara atrofida sakrab turibdi, alert 'shovqin' qilmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Bitta alert 1 soat ichida 4 martadan ko'p yonib-o'chdi.
+#
+# BU NIMANI ANGLATADI?
+#   Qiymat chegara atrofida sakrab turibdi, alert 'shovqin' qilmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Keraksiz xabarnomalarni kamaytirish uchun.
+#
+# NIMA QILISH KERAK?
+#   Shu alert qoidasida chegarani (expr) yoki kutish vaqtini (for:
+#   10m–20m) oshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max by (alertname) (changes(ALERTS_FOR_STATE[1h])) > 4
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 61. ALERT: AlertStorm
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: critical / P1
+# KUTISH VAQTI: 5 daq
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Odatda barcha alertlarning bitta umumiy sababi bor (tarmoq, server,
+#   monitoring).
+#
+# QACHON ISHGA TUSHADI?
+#   Bir vaqtda 20 dan ortiq critical/warning alert yonmoqda (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Odatda barcha alertlarning bitta umumiy sababi bor (tarmoq, server,
+#   monitoring).
+#
+# NIMA UCHUN KERAK?
+#   Ko'p alertlar ichida asosiy sababni topishga yordam berish uchun.
+#
+# NIMA QILISH KERAK?
+#   Eng birinchi (eng eski) yongan alertdan boshlang.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   count(ALERTS{alertstate="firing", severity=~"critical|warning"}) >
+#   20
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 62. ALERT: PortExposed
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: critical / P2
+# KUTISH VAQTI: 10 daq
+# HUJJAT TUZILGAN PAYTDA: FAOL (FIRING)
+#
+# QISQACHA TAVSIF:
+#   Jarayon barcha interfeyslarda tinglamoqda va ommaviy IP orqali ochiq
+#   — xavfsizlik xavfi.
+#
+# QACHON ISHGA TUSHADI?
+#   Ruxsat etilmagan port internetdan ochiq (10 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Jarayon barcha interfeyslarda tinglamoqda va ommaviy IP orqali ochiq
+#   — xavfsizlik xavfi.
+#
+# NIMA UCHUN KERAK?
+#   Tasodifan internetga ochilgan servislarni aniqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Portni firewall'da yoping, uni 127.0.0.1 ga bog'lang yoki ruxsat
+#   etilgan bo'lsa ALLOWED_PUBLIC_PORTS ga qo'shing.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   port_watch_reachable{allowed="false"} == 1
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 63. ALERT: PortWatchBlind
+# ========================================================================
+#
+# GURUH: sre
+# DARAJA: warning / P3
+# KUTISH VAQTI: 30 daq
+#
+# QISQACHA TAVSIF:
+#   Ochiq portlar tekshiruvi ishlamayapti, shuning uchun PortExposed
+#   yona olmaydi.
+#
+# QACHON ISHGA TUSHADI?
+#   Ommaviy IP'da birorta port javob bermayapti (30 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Ochiq portlar tekshiruvi ishlamayapti, shuning uchun PortExposed
+#   yona olmaydi.
+#
+# NIMA UCHUN KERAK?
+#   Xavfsizlik tekshiruvi 'ko'r' bo'lib qolmasligi uchun.
+#
+# NIMA QILISH KERAK?
+#   .env faylidagi PUBLIC_IP ni tekshiring; hairpin NAT bo'lmasa,
+#   tekshiruvni boshqa hostdan ishga tushiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   port_watch_public_check_ok == 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 64. ALERT: TempoDiscardingSpans
+# ========================================================================
+#
+# GURUH: traces
+# DARAJA: warning / P3
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Ba'zi treyslar to'liq emas.
+#
+# QACHON ISHGA TUSHADI?
+#   Tempo span'larni rad etmoqda (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Ba'zi treyslar to'liq emas.
+#
+# NIMA UCHUN KERAK?
+#   Treyslar orqali muammolarni tahlil qilish imkonini saqlash uchun.
+#
+# NIMA QILISH KERAK?
+#   tempo/tempo.yaml overrides'da limitni oshiring yoki 'shovqinli'
+#   ilovani toping.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum by (reason) (rate(tempo_discarded_spans_total[5m])) > 0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 65. ALERT: VectorTraceExportFailing
+# ========================================================================
+#
+# GURUH: traces
+# DARAJA: critical / P2
+# KUTISH VAQTI: 5 daq
+#
+# QISQACHA TAVSIF:
+#   Span'lar yo'qolmoqda.
+#
+# QACHON ISHGA TUSHADI?
+#   Vector treyslarni Tempo'ga yubora olmayapti (5 daqiqa).
+#
+# BU NIMANI ANGLATADI?
+#   Span'lar yo'qolmoqda.
+#
+# NIMA UCHUN KERAK?
+#   Treyslar yig'ilishini ta'minlash uchun.
+#
+# NIMA QILISH KERAK?
+#   Tempo'ni tekshiring: make logs s=tempo.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   sum(rate(vector_component_errors_total{component_id="tempo"}[5m])) >
+#   0
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 66. ALERT: WatchdogMissing
+# ========================================================================
+#
+# GURUH: dead-mans-switch
+# DARAJA: critical
+# KUTISH VAQTI: 3 daq
+#
+# QISQACHA TAVSIF:
+#   Monitoring zanjiri buzilgan: Prometheus o'chgan, qoidalar
+#   hisoblanmayapti yoki VictoriaMetrics'ga yozish ishlamayapti.
+#
+# QACHON ISHGA TUSHADI?
+#   Watchdog alerti 3 daqiqa davomida yonmayapti.
+#
+# BU NIMANI ANGLATADI?
+#   Monitoring zanjiri buzilgan: Prometheus o'chgan, qoidalar
+#   hisoblanmayapti yoki VictoriaMetrics'ga yozish ishlamayapti.
+#
+# NIMA UCHUN KERAK?
+#   Alertmanager alertlari yetib bormasligi mumkin — buni Grafana orqali
+#   alohida bilish uchun.
+#
+# NIMA QILISH KERAK?
+#   Prometheus, vmalert va VictoriaMetrics holatini tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   count(ALERTS{alertname="Watchdog",alertstate="firing"}) or vector(0)
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 67. ALERT: AlertmanagerDown
+# ========================================================================
+#
+# GURUH: dead-mans-switch
+# DARAJA: critical
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Alertmanager ishlamayapti: Telegram'ga alertlar yetib bormayapti.
+#
+# QACHON ISHGA TUSHADI?
+#   Prometheus 2 daqiqa davomida Alertmanager'dan ma'lumot ololmayapti.
+#
+# BU NIMANI ANGLATADI?
+#   Alertmanager ishlamayapti: Telegram'ga alertlar yetib bormayapti.
+#
+# NIMA UCHUN KERAK?
+#   Xabarnoma tizimi ishlamay qolganini bilish uchun.
+#
+# NIMA QILISH KERAK?
+#   Alertmanager konteynerini tekshiring va qayta ishga tushiring: make
+#   logs s=alertmanager.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   max(up{job="alertmanager"}) or vector(0)
+#
+# ------------------------------------------------------------------------
+
+# ========================================================================
+# 68. ALERT: VictoriaMetricsUnreachable
+# ========================================================================
+#
+# GURUH: dead-mans-switch
+# DARAJA: critical
+# KUTISH VAQTI: 2 daq
+#
+# QISQACHA TAVSIF:
+#   Dashboardlar bo'sh, Grafana tomonidagi tekshiruvlar 'ko'r'.
+#
+# QACHON ISHGA TUSHADI?
+#   Grafana 2 daqiqa davomida VictoriaMetrics'ga so'rov yubora
+#   olmayapti.
+#
+# BU NIMANI ANGLATADI?
+#   Dashboardlar bo'sh, Grafana tomonidagi tekshiruvlar 'ko'r'.
+#
+# NIMA UCHUN KERAK?
+#   Asosiy metrikalar bazasi ishlamay qolganini bilish uchun.
+#
+# NIMA QILISH KERAK?
+#   VictoriaMetrics konteynerini va Grafana'dagi data source sozlamasini
+#   tekshiring.
+#
+# HUJJATDAGI SO'ROV (PROMQL)
+#   vector(1)
+#
+# ------------------------------------------------------------------------
+
