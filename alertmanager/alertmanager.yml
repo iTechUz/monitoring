@@ -1,284 +1,284 @@
-# Alertmanager: decides who gets which alert, when, and how often.
-# Prometheus only says "this alert is firing". Everything about delivery is configured here.
+# Alertmanager: qaysi alert kimga, qachon va qanchalik tez-tez yuborilishini hal qiladi.
+# Prometheus faqat "bu alert yonmoqda" deb xabar beradi. Yetkazib berish bilan bog‘liq hamma narsa shu yerda sozlanadi.
 #
-# ${VAR} placeholders are filled in from .env by entrypoint.sh before Alertmanager starts.
+# ${VAR} o‘rinbosarlari (placeholders) Alertmanager ishga tushishidan oldin .env faylidan entrypoint.sh tomonidan to‘ldiriladi.
 
-# Message templates. entrypoint.sh renders them into /tmp/am/templates.
-templates:  # message template files to load
-  - /tmp/am/templates/*.tmpl  # rendered copies (entrypoint.sh fills ${VAR}s)
+# Xabar shablonlari. entrypoint.sh ularni /tmp/am/templates ichiga render qiladi.
+templates:  # yuklanadigan xabar shablon fayllari
+  - /tmp/am/templates/*.tmpl  # render qilingan nusxalar (entrypoint.sh ${VAR} larni to‘ldiradi)
 
-# Routing tree. Every alert enters at the top and goes down to the first matching child route.
-# Settings on the top route are defaults; child routes inherit them unless they override.
-route:  # root of the routing tree
-  receiver: telegram-critical       # fallback for alerts no child route matches (e.g. no severity label)
+# Routing daraxti. Har bir alert yuqoridan kiradi va birinchi mos keladigan bola route’ga tushadi.
+# Yuqori route’dagi sozlamalar standart hisoblanadi; bola route’lar ularni meros oladi, agar bekor qilmasa.
+route:  # routing daraxtining ildizi
+  receiver: telegram-critical       # hech bir bola route mos kelmagan alertlar uchun zaxira (masalan, severity yorlig‘i yo‘q bo‘lsa)
 
-  # Alerts with the same values for these labels are merged into one message.
-  # alertname + instance + name = one message per problem per host/container,
-  # instead of one message per alert or one giant message for everything.
-  # "container" does the same for log alerts from vmalert, which carry service/container instead.
-  group_by: [alertname, instance, name, container]  # labels that define one message group
+  # Shu yorliqlar bo‘yicha bir xil qiymatga ega alertlar bitta xabarga birlashtiriladi.
+  # alertname + instance + name = har bir muammo uchun har bir host/container bo‘yicha bitta xabar,
+  # hamma alertlar uchun alohida xabar yoki hammasi uchun bitta ulkan xabar o‘rniga.
+  # "container" vmalert’dan keladigan log alertlari uchun ham xuddi shunday ishlaydi, ular service/container tashiydi.
+  group_by: [alertname, instance, name, container]  # bitta xabar guruhini belgilovchi yorliqlar
 
-  # Wait 30s after the first alert of a new group before sending.
-  # Why: problems rarely come alone. If a host goes down, several alerts fire within seconds.
-  # Waiting lets them be collected into one message instead of a burst of separate ones.
-  # Lower = faster first notification, more noise. Higher = calmer, but slower to hear about it.
-  group_wait: 30s  # first message of a new group waits this long
+  # Yangi guruhning birinchi alertidan keyin yuborishdan oldin 30s kutish.
+  # Sababi: muammolar kamdan-kam yolg‘iz keladi. Agar host tushsa, bir necha soniya ichida bir nechta alert yonadi.
+  # Kutish ularni alohida-alohida portlashlar o‘rniga bitta xabarga yig‘ish imkonini beradi.
+  # Pastroq = birinchi bildirishnoma tezroq, shovqin ko‘proq. Yuqoriroq = xotirjamroq, lekin eshitish sekinroq.
+  group_wait: 30s  # yangi guruhning birinchi xabari shuncha kutadi
 
-  # Once a group has been sent, wait 5m before sending an update about NEW alerts in that group.
-  # Why: stops a flapping or growing incident from producing a message every few seconds.
-  group_interval: 5m  # minimum gap between updates of the same group
+  # Guruh yuborilgandan so‘ng, shu guruhdagi YANGI alertlar haqida yangilanish yuborishdan oldin 5m kutish.
+  # Sababi: tebranuvchi yoki o‘sayotgan hodisa har bir necha soniyada xabar chiqarishini to‘xtatadi.
+  # group_interval: 5m  # bir guruh yangilanishlari orasidagi minimal interval
 
-  # If an alert is still firing and nothing changed, send it again after 4h.
-  # Why: a reminder that the problem is not fixed, without spamming. Overridden per severity below.
-  repeat_interval: 4h  # resend unchanged, still-firing alerts after this
+  # Agar alert hali ham yonayotgan bo‘lsa va hech narsa o‘zgarmagan bo‘lsa, 4 soatdan keyin qayta yuborish.
+  # Sababi: muammo hal qilinmaganini eslatish, lekin spam qilmasdan. Quyida severity bo‘yicha bekor qilinadi.
+  repeat_interval: 4h  # o‘zgarmagan, hali yonayotgan alertlarni shundan keyin qayta yuborish
 
-  routes:  # child routes, checked top to bottom; first match wins
-    # Watchdog is always firing on purpose. It must not reach Telegram.
-    # Grafana checks that it exists in VictoriaMetrics; if it disappears, the pipeline is broken.
-    - matchers: [alertname="Watchdog"]  # only the Watchdog alert
-      receiver: blackhole  # drop it (Grafana watches Watchdog instead)
+  routes:  # bola route’lar, yuqoridan pastga tekshiriladi; birinchi mos kelgani g‘olib
+    # Watchdog ataylab doim yonib turadi. U Telegram’ga yetib bormasligi kerak.
+    # Grafana uning VictoriaMetrics’da mavjudligini tekshiradi; agar yo‘qolsa, pipeline buzilgan.
+    - matchers: [alertname="Watchdog"]  # faqat Watchdog alerti
+      receiver: blackhole  # uni tashlab yuborish (Grafana Watchdog’ni kuzatadi)
 
-    # Demo containers and exporters (env="demo" in prometheus/exporters/*.yml and sites.yml) are
-    # down or noisy on purpose. Their alerts stay visible in Grafana but are not sent to Telegram.
-    - matchers: [env="demo"]  # alerts from demo targets
-      receiver: blackhole  # drop them
+    # Demo containerlar va exporterlar (prometheus/exporters/*.yml va sites.yml da env="demo") ataylab
+    # tushgan yoki shovqinli. Ularning alertlari Grafana’da ko‘rinadi, lekin Telegram’ga yuborilmaydi.
+    - matchers: [env="demo"]  # demo targetlardan kelgan alertlar
+      receiver: blackhole  # ularni tashlab yuborish
 
-    # Deploy notice (ContainerUpdated, category=deploys): one silent message, no reminder, no "resolved" follow-up.
-    - matchers: [category="deploys"]  # a container started a new image
-      receiver: deploys  # Deploys topic, silent, firing only
-      repeat_interval: 24h  # it resolves after 10 minutes anyway
+    # Deploy bildirishnomasi (ContainerUpdated, category=deploys): bitta jim xabar, eslatma yo‘q, "resolved" davomi yo‘q.
+    - matchers: [category="deploys"]  # container yangi image bilan ishga tushdi
+      receiver: deploys  # Deploys mavzusi, jim, faqat firing holati
+      repeat_interval: 24h  # baribir 10 daqiqadan keyin hal bo‘ladi
 
-    # One Telegram topic per category (category label on every rule, TELEGRAM_TOPIC_<CATEGORY> in .env).
-    # Inside a topic, priority decides sound and reminders (the template tags TELEGRAM_MENTIONS on P1/P2):
-    #   P1  users affected now        loud    remind every 30m
-    #   P2  degraded / about to break loud    remind every 1h
-    #   P3  working hours             silent  remind every 24h
-    # A category without its topic id falls back to the critical / warning chat (see entrypoint.sh).
-    - matchers: [category="server"]  # alerts of the server category
-      routes:  # split by priority
+    # Har bir kategoriya uchun bitta Telegram mavzusi (har bir qoidada category yorlig‘i, .env da TELEGRAM_TOPIC_<CATEGORY>).
+    # Mavzu ichida priority ovoz va eslatmalarni hal qiladi (shablon P1/P2 da TELEGRAM_MENTIONS ni teglaydi):
+    #   P1  foydalanuvchilar hozir zarar ko‘rmoqda        baland    har 30m eslat
+    #   P2  pasaygan / buzilish arafasida                 baland    har 1h eslat
+    #   P3  ish vaqtida                                   jim       har 24h eslat
+    # Mavzu id si yo‘q kategoriya critical / warning chatga qaytadi (entrypoint.sh ga qarang).
+    - matchers: [category="server"]  # server kategoriyasidagi alertlar
+      routes:  # priority bo‘yicha ajratish
         - { matchers: [priority="P1"], receiver: server-critical, repeat_interval: 30m }
         - { matchers: [priority="P2"], receiver: server-critical, repeat_interval: 1h, mute_time_intervals: [maintenance] }
         - { matchers: [priority="P3"], receiver: server-warning, repeat_interval: 24h, mute_time_intervals: [maintenance] }
-    - matchers: [category="containers"]  # alerts of the containers category
-      routes:  # split by priority
+    - matchers: [category="containers"]  # containers kategoriyasidagi alertlar
+      routes:  # priority bo‘yicha ajratish
         - { matchers: [priority="P1"], receiver: containers-critical, repeat_interval: 30m }
         - { matchers: [priority="P2"], receiver: containers-critical, repeat_interval: 1h, mute_time_intervals: [maintenance] }
         - { matchers: [priority="P3"], receiver: containers-warning, repeat_interval: 24h, mute_time_intervals: [maintenance] }
-    - matchers: [category="sites"]  # alerts of the sites category
-      routes:  # split by priority
+    - matchers: [category="sites"]  # sites kategoriyasidagi alertlar
+      routes:  # priority bo‘yicha ajratish
         - { matchers: [priority="P1"], receiver: sites-critical, repeat_interval: 30m }
         - { matchers: [priority="P2"], receiver: sites-critical, repeat_interval: 1h, mute_time_intervals: [maintenance] }
         - { matchers: [priority="P3"], receiver: sites-warning, repeat_interval: 24h, mute_time_intervals: [maintenance] }
-    - matchers: [category="database"]  # alerts of the database category
-      routes:  # split by priority
+    - matchers: [category="database"]  # database kategoriyasidagi alertlar
+      routes:  # priority bo‘yicha ajratish
         - { matchers: [priority="P1"], receiver: database-critical, repeat_interval: 30m }
         - { matchers: [priority="P2"], receiver: database-critical, repeat_interval: 1h, mute_time_intervals: [maintenance] }
         - { matchers: [priority="P3"], receiver: database-warning, repeat_interval: 24h, mute_time_intervals: [maintenance] }
-    - matchers: [category="logs"]  # alerts of the logs category
-      routes:  # split by priority
+    - matchers: [category="logs"]  # logs kategoriyasidagi alertlar
+      routes:  # priority bo‘yicha ajratish
         - { matchers: [priority="P1"], receiver: logs-critical, repeat_interval: 30m }
         - { matchers: [priority="P2"], receiver: logs-critical, repeat_interval: 1h, mute_time_intervals: [maintenance] }
         - { matchers: [priority="P3"], receiver: logs-warning, repeat_interval: 24h, mute_time_intervals: [maintenance] }
-    - matchers: [category="sre"]  # alerts of the sre category
-      routes:  # split by priority
+    - matchers: [category="sre"]  # sre kategoriyasidagi alertlar
+      routes:  # priority bo‘yicha ajratish
         - { matchers: [priority="P1"], receiver: sre-critical, repeat_interval: 30m }
         - { matchers: [priority="P2"], receiver: sre-critical, repeat_interval: 1h, mute_time_intervals: [maintenance] }
         - { matchers: [priority="P3"], receiver: sre-warning, repeat_interval: 24h, mute_time_intervals: [maintenance] }
 
-    # Alerts without a category label (custom rules, make test-alert): the general critical / warning chat.
-    - matchers: [severity="critical"]  # alerts labelled severity=critical
-      receiver: telegram-critical  # send via the telegram-critical receiver
-      repeat_interval: 1h  # critical: remind every hour
-      mute_time_intervals: [maintenance]  # hold notifications during these windows
+    # category yorlig‘i yo‘q alertlar (custom qoidalar, make test-alert): umumiy critical / warning chat.
+    - matchers: [severity="critical"]  # severity=critical yorlig‘i bilan belgilangan alertlar
+      receiver: telegram-critical  # telegram-critical receiver orqali yuborish
+      repeat_interval: 1h  # critical: har soatda eslat
+      mute_time_intervals: [maintenance]  # bu oynalarda bildirishnomalarni ushlab tur
 
-    # Warning: silent Telegram message (no sound), reminder every 4 hours.
-    - matchers: [severity="warning"]  # alerts labelled severity=warning
-      receiver: telegram-warning  # send via the telegram-warning receiver
-      repeat_interval: 4h  # resend unchanged, still-firing alerts after this
-      mute_time_intervals: [maintenance]  # hold notifications during these windows
+    # Warning: jim Telegram xabari (ovozsiz), har 4 soatda eslatma.
+    - matchers: [severity="warning"]  # severity=warning yorlig‘i bilan belgilangan alertlar
+      receiver: telegram-warning  # telegram-warning receiver orqali yuborish
+      repeat_interval: 4h  # o‘zgarmagan, hali yonayotgan alertlarni shundan keyin qayta yuborish
+      mute_time_intervals: [maintenance]  # bu oynalarda bildirishnomalarni ushlab tur
 
-# Named time windows. Routes reference them in mute_time_intervals.
-# While muted, alerts are held, not dropped: if still firing after the window, they are sent.
-# For one-off work, use a silence instead (UI at :9093 or the "Silence" link in a message).
-time_intervals:  # named time windows / the window definitions
-  - name: maintenance  # window name, referenced in mute_time_intervals
-    time_intervals:  # named time windows / the window definitions
-      - times:  # time-of-day ranges
-          - start_time: "02:00"     # daily planned work window, e.g. nightly deploys or backups
-            end_time: "03:00"  # end of the window (exclusive)
-        location: Asia/Tashkent     # without this, times are UTC
-        # Optional filters: weekdays: ['saturday'], days_of_month: ['1'], months: ['january']
+# Nomlangan vaqt oynalari. Route’lar ularni mute_time_intervals da ishlatadi.
+# Jim turgan vaqtda alertlar ushlab turiladi, tashlab yuborilmaydi: agar oyna tugagach hali ham yonayotgan bo‘lsa, yuboriladi.
+# Bir martalik ishlar uchun silence dan foydalaning (UI :9093 yoki xabardagi "Silence" havolasi).
+time_intervals:  # nomlangan vaqt oynalari / oyna ta’riflari
+  - name: maintenance  # oyna nomi, mute_time_intervals da ishlatiladi
+    time_intervals:  # nomlangan vaqt oynalari / oyna ta’riflari
+      - times:  # kun ichidagi vaqt oraliqlari
+          - start_time: "02:00"     # kunlik rejalashtirilgan ish oynasi, masalan, tungi deploy yoki backup
+            end_time: "03:00"  # oyna tugashi (kirmaydi)
+        location: Asia/Tashkent     # bu bo‘lmasa, vaqtlar UTC bo‘yicha
+        # Ixtiyoriy filtrlar: weekdays: ['saturday'], days_of_month: ['1'], months: ['january']
 
-# Where messages go. Each receiver can have several integrations (Telegram, email, webhook...).
-receivers:  # notification targets
-  - name: telegram-critical  # receiver for critical alerts
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}      # from @BotFather
-        chat_id: ${TELEGRAM_CHAT_ID}          # user, group (-100...) or channel id
-        message_thread_id: ${TELEGRAM_TOPIC_ID}  # forum topic in the group; empty = general chat
-        parse_mode: HTML                      # template uses <b> and <a href> tags
-        send_resolved: true                   # also send ✅ when the problem goes away
-        disable_notifications: false          # play sound / show notification
-        message: '{{ template "telegram.message" . }}'   # defined in templates/telegram.tmpl
+# Xabarlar qayerga ketadi. Har bir receiver bir nechta integratsiyaga ega bo‘lishi mumkin (Telegram, email, webhook...).
+receivers:  # bildirishnoma manzillari
+  - name: telegram-critical  # critical alertlar uchun receiver
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}      # @BotFather dan
+        chat_id: ${TELEGRAM_CHAT_ID}          # foydalanuvchi, guruh (-100...) yoki kanal id
+        message_thread_id: ${TELEGRAM_TOPIC_ID}  # guruhdagi forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML                      # shablon <b> va <a href> teglaridan foydalanadi
+        send_resolved: true                   # muammo hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: false          # ovoz / bildirishnoma chiqarish
+        message: '{{ template "telegram.message" . }}'   # templates/telegram.tmpl da belgilangan
 
-  - name: telegram-warning  # receiver for warning alerts
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TELEGRAM_WARNING_CHAT_ID}  # defaults to TELEGRAM_CHAT_ID if not set
-        message_thread_id: ${TELEGRAM_WARNING_TOPIC_ID}  # forum topic for warnings; empty = general chat
-        parse_mode: HTML  # allow <b> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: true           # delivered silently: visible, but no sound
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: telegram-warning  # warning alertlar uchun receiver
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TELEGRAM_WARNING_CHAT_ID}  # agar o‘rnatilmasa, TELEGRAM_CHAT_ID ga tushadi
+        message_thread_id: ${TELEGRAM_WARNING_TOPIC_ID}  # warning uchun forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: true           # jim yetkaziladi: ko‘rinadi, lekin ovozsiz
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  # Per-category receivers. ${TG_<CATEGORY>_<CRIT|WARN>_CHAT/_TOPIC} are set by entrypoint.sh:
-  # the category topic when TELEGRAM_TOPIC_<CATEGORY> is set, otherwise the general chat/topic above.
-  - name: server-critical  # server topic, critical: loud
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_SERVER_CRIT_CHAT}  # group of the topic
-        message_thread_id: ${TG_SERVER_CRIT_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: false  # play sound
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  # Kategoriya bo‘yicha receiverlar. ${TG_<CATEGORY>_<CRIT|WARN>_CHAT/_TOPIC} entrypoint.sh tomonidan o‘rnatiladi:
+  # agar TELEGRAM_TOPIC_<CATEGORY> o‘rnatilgan bo‘lsa kategoriya mavzusi, aks holda yuqoridagi umumiy chat/mavzu.
+  - name: server-critical  # server mavzusi, critical: baland
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_SERVER_CRIT_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_SERVER_CRIT_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: false  # ovoz chiqarish
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: server-warning  # server topic, warning: silent
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_SERVER_WARN_CHAT}  # group of the topic
-        message_thread_id: ${TG_SERVER_WARN_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: true  # delivered silently
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: server-warning  # server mavzusi, warning: jim
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_SERVER_WARN_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_SERVER_WARN_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: true  # jim yetkaziladi
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: containers-critical  # containers topic, critical: loud
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_CONTAINERS_CRIT_CHAT}  # group of the topic
-        message_thread_id: ${TG_CONTAINERS_CRIT_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: false  # play sound
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: containers-critical  # containers mavzusi, critical: baland
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_CONTAINERS_CRIT_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_CONTAINERS_CRIT_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: false  # ovoz chiqarish
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: containers-warning  # containers topic, warning: silent
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_CONTAINERS_WARN_CHAT}  # group of the topic
-        message_thread_id: ${TG_CONTAINERS_WARN_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: true  # delivered silently
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: containers-warning  # containers mavzusi, warning: jim
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_CONTAINERS_WARN_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_CONTAINERS_WARN_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: true  # jim yetkaziladi
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: sites-critical  # sites topic, critical: loud
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_SITES_CRIT_CHAT}  # group of the topic
-        message_thread_id: ${TG_SITES_CRIT_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: false  # play sound
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: sites-critical  # sites mavzusi, critical: baland
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_SITES_CRIT_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_SITES_CRIT_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: false  # ovoz chiqarish
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: sites-warning  # sites topic, warning: silent
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_SITES_WARN_CHAT}  # group of the topic
-        message_thread_id: ${TG_SITES_WARN_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: true  # delivered silently
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: sites-warning  # sites mavzusi, warning: jim
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_SITES_WARN_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_SITES_WARN_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: true  # jim yetkaziladi
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: database-critical  # database topic, critical: loud
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_DATABASE_CRIT_CHAT}  # group of the topic
-        message_thread_id: ${TG_DATABASE_CRIT_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: false  # play sound
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: database-critical  # database mavzusi, critical: baland
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_DATABASE_CRIT_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_DATABASE_CRIT_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: false  # ovoz chiqarish
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: database-warning  # database topic, warning: silent
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_DATABASE_WARN_CHAT}  # group of the topic
-        message_thread_id: ${TG_DATABASE_WARN_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: true  # delivered silently
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: database-warning  # database mavzusi, warning: jim
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_DATABASE_WARN_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_DATABASE_WARN_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: true  # jim yetkaziladi
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: logs-critical  # logs topic, critical: loud
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_LOGS_CRIT_CHAT}  # group of the topic
-        message_thread_id: ${TG_LOGS_CRIT_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: false  # play sound
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: logs-critical  # logs mavzusi, critical: baland
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_LOGS_CRIT_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_LOGS_CRIT_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: false  # ovoz chiqarish
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: logs-warning  # logs topic, warning: silent
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_LOGS_WARN_CHAT}  # group of the topic
-        message_thread_id: ${TG_LOGS_WARN_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: true  # delivered silently
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: logs-warning  # logs mavzusi, warning: jim
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_LOGS_WARN_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_LOGS_WARN_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: true  # jim yetkaziladi
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: sre-critical  # sre topic, critical: loud
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_SRE_CRIT_CHAT}  # group of the topic
-        message_thread_id: ${TG_SRE_CRIT_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: false  # play sound
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: sre-critical  # sre mavzusi, critical: baland
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_SRE_CRIT_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_SRE_CRIT_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: false  # ovoz chiqarish
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: sre-warning  # sre topic, warning: silent
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_SRE_WARN_CHAT}  # group of the topic
-        message_thread_id: ${TG_SRE_WARN_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: true  # also send ✅ when resolved
-        disable_notifications: true  # delivered silently
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: sre-warning  # sre mavzusi, warning: jim
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_SRE_WARN_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_SRE_WARN_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: true  # hal bo‘lganda ✅ ham yuboriladi
+        disable_notifications: true  # jim yetkaziladi
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  - name: deploys  # Deploys topic: silent, no ✅ follow-up
-    telegram_configs:  # Telegram integration(s) of this receiver
-      - bot_token: ${TELEGRAM_BOT_TOKEN}  # bot token from .env
-        chat_id: ${TG_DEPLOYS_WARN_CHAT}  # group of the topic
-        message_thread_id: ${TG_DEPLOYS_WARN_TOPIC}  # forum topic; empty = general chat
-        parse_mode: HTML  # allow <b>, <i> and <a> tags
-        send_resolved: false  # nothing to resolve
-        disable_notifications: true  # delivered silently
-        message: '{{ template "telegram.message" . }}'  # body built from templates/telegram.tmpl
+  - name: deploys  # Deploys mavzusi: jim, ✅ davomi yo‘q
+    telegram_configs:  # bu receiver’ning Telegram integratsiyasi(lari)
+      - bot_token: ${TELEGRAM_BOT_TOKEN}  # .env dan bot token
+        chat_id: ${TG_DEPLOYS_WARN_CHAT}  # mavzu guruhi
+        message_thread_id: ${TG_DEPLOYS_WARN_TOPIC}  # forum mavzusi; bo‘sh = umumiy chat
+        parse_mode: HTML  # <b>, <i> va <a> teglariga ruxsat
+        send_resolved: false  # hal qiladigan narsa yo‘q
+        disable_notifications: true  # jim yetkaziladi
+        message: '{{ template "telegram.message" . }}'  # matn templates/telegram.tmpl dan yig‘iladi
 
-  # Receiver with no integrations: alerts routed here are accepted and dropped.
-  - name: blackhole  # receiver with no integrations: accepts and drops
+  # Integratsiyasi yo‘q receiver: bu yerga yo‘naltirilgan alertlar qabul qilinadi va tashlab yuboriladi.
+  - name: blackhole  # integratsiyasi yo‘q receiver: qabul qiladi va tashlab yuboradi
 
-# Suppress lower-priority alerts while a related higher-priority one is firing.
-# Example: the database is down (P1), so "too many connections" (P2) on it adds nothing.
-inhibit_rules:  # mute some alerts while others fire
-  - source_matchers: [priority="P1"]  # if a P1 like this is firing...
-    target_matchers: [priority=~"P2|P3"]  # ...mute P2 and P3 alerts...
-    # Only when these labels match, i.e. the same category, host AND container.
-    # Without "name", one cadvisor alert would mute every container; without "category",
-    # a server alert would mute a database alert on the same host.
-    equal: [category, instance, name]  # ...when these labels are equal
-  - source_matchers: [priority="P2"]  # same for P2 over P3
+# Tegishli yuqori priority alert yonayotganda past priority alertlarni bostirish.
+# Misol: ma’lumotlar bazasi tushgan (P1), shuning uchun "too many connections" (P2) hech narsa qo‘shmaydi.
+inhibit_rules:  # ba’zilar yonayotganda ayrim alertlarni o‘chirish
+  - source_matchers: [priority="P1"]  # agar shunday P1 yonayotgan bo‘lsa...
+    target_matchers: [priority=~"P2|P3"]  # ...P2 va P3 alertlarni o‘chir...
+    # Faqat shu yorliqlar mos kelganda, ya’ni bir xil category, host VA container.
+    # "name" bo‘lmasa, bitta cadvisor alerti har bir containerni o‘chirardi; "category" bo‘lmasa,
+    # server alerti o‘sha hostdagi database alertini o‘chirardi.
+    equal: [category, instance, name]  # ...shu yorliqlar teng bo‘lganda
+  - source_matchers: [priority="P2"]  # P2 uchun P3 dan ustunlik xuddi shunday
     target_matchers: [priority="P3"]
     equal: [category, instance, name]
-  # Alerts without priority (custom rules, make test-alert): critical mutes warning.
+  # Priority’si yo‘q alertlar (custom qoidalar, make test-alert): critical warning’ni o‘chiradi.
   - source_matchers: [severity="critical"]
     target_matchers: [severity="warning", priority=""]
     equal: [category, instance, name]
