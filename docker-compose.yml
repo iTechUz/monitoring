@@ -327,7 +327,7 @@ services:  # containers this file runs; each key below is one service
       - grafana-data:/var/lib/grafana                         # users, settings, alert state (SQLite)
     # Main entry is grafana-proxy on :3000 (themed). This port is plain Grafana, for debugging.
     ports: ["127.0.0.1:${GRAFANA_DIRECT_PORT:-33002}:3000"]  # plain UI: http://127.0.0.1:<GRAFANA_DIRECT_PORT>
-    depends_on: [victoriametrics, victorialogs, tempo]  # start after victoriametrics, victorialogs, tempo (start order only, not readiness)
+    depends_on: [victoriametrics, victorialogs]  # start after victoriametrics, victorialogs, tempo (start order only, not readiness)
 
   # Grafana with a custom look (background gradient, translucent panels): http://localhost:33000
   # nginx injects grafana-proxy/theme/theme.css into every page. Grafana has no setting for a
@@ -403,7 +403,7 @@ services:  # containers this file runs; each key below is one service
       # Same compose network: http://vector:4318. Same host only: http://localhost:34318 (gRPC localhost:34317).
       - "127.0.0.1:34317:4317"    # OTLP gRPC
       - "127.0.0.1:34318:4318"    # OTLP HTTP (default protocol of most SDKs)
-    depends_on: [victorialogs, tempo, prometheus]  # start after victorialogs, tempo, prometheus (start order only, not readiness)
+    depends_on: [victorialogs, prometheus]  # start after victorialogs, tempo, prometheus (start order only, not readiness)
 
   # ── Traces ──────────────────────────────────────────────────────────────────
   #   app (OpenTelemetry SDK) ──OTLP──> Vector ──OTLP──> Tempo ──> Grafana
@@ -411,19 +411,19 @@ services:  # containers this file runs; each key below is one service
   #                         span metrics ──remote_write──> Prometheus (alerts) ──> VictoriaMetrics
 
   # Trace storage. Blocks on local disk, kept 90 days (tempo/tempo.yaml).
-  tempo:  # trace database
-    container_name: grafana-s-tempo  # fixed name; grafana-s-* = this stack (small)
-    image: grafana/tempo:2.10.10  # pinned version: upgrades only happen when you change this tag
-    labels: { container.type: monitoring }  # which dashboard Docker Projects opens for it (README: Container labels)
-    command: ["-config.file=/etc/tempo/tempo.yaml"]  # config file path inside the container
-    # The image runs as uid 10001, but a fresh named volume is owned by root: without this
-    # Tempo cannot create its directories and exits with "permission denied".
-    user: "0"  # run as root inside the container
-    volumes:  # named volumes; data here survives `docker compose down`
-      - ./tempo:/etc/tempo:ro  # config directory from this repo, read-only
-      - tempo-data:/var/tempo  # trace blocks, WAL, generator WAL
-    ports: ["127.0.0.1:33200:3200"]            # API: http://localhost:33200/ready, /metrics
-    depends_on: [prometheus]  # start after prometheus (start order only, not readiness)
+  # tempo:  # trace database
+  #   container_name: grafana-s-tempo  # fixed name; grafana-s-* = this stack (small)
+  #   image: grafana/tempo:2.10.10  # pinned version: upgrades only happen when you change this tag
+  #   labels: { container.type: monitoring }  # which dashboard Docker Projects opens for it (README: Container labels)
+  #   command: ["-config.file=/etc/tempo/tempo.yaml"]  # config file path inside the container
+  #   # The image runs as uid 10001, but a fresh named volume is owned by root: without this
+  #   # Tempo cannot create its directories and exits with "permission denied".
+  #   user: "0"  # run as root inside the container
+  #   volumes:  # named volumes; data here survives `docker compose down`
+  #     - ./tempo:/etc/tempo:ro  # config directory from this repo, read-only
+  #     - tempo-data:/var/tempo  # trace blocks, WAL, generator WAL
+  #   ports: ["127.0.0.1:33200:3200"]            # API: http://localhost:33200/ready, /metrics
+  #   depends_on: [prometheus]  # start after prometheus (start order only, not readiness)
 
   # Evaluates log alert rules (LogsQL) against VictoriaLogs and sends firing alerts to
   # the same Alertmanager as Prometheus, so routing, silences and Telegram are shared.
