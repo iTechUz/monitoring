@@ -10,3 +10,10 @@
 
 - targets:  # one group of sites (can carry shared labels)
     - http://grafana-s-grafana:3000/api/health   # internal check: is our own Grafana answering
+
+- targets:  # Rabola public website; the LMS sites come from SITES_* in .env
+    - https://rabola.uz/
+  labels:
+    project: rabola
+    env: prod
+    service: rabola_site

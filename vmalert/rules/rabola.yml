@@ -1,0 +1,71 @@
+# Log alerts specific to the Rabola projects, matched on the messages their code really logs.
+#   rabola_qabul (bot, label container.project=rabola): rabola_qabul/bot.py, app/services, app/database
+#   lms_backend  (label container.project=lms, container.type=backend): src/main.ts, Prisma errors
+# lms_frontend and lms_admin are nginx only: site probes and access logs cover them.
+
+groups:  # list of rule groups; rules in a group are evaluated together, in order
+  # One line is enough: a student's application or a whole API is affected.
+  - name: rabola-events  # group name, shown in the vmalert UI
+    type: vlogs  # LogsQL against VictoriaLogs
+    interval: 1m  # evaluate every minute over the last minute of logs
+    rules:  # rules of this group
+      # app/services/lead_service.py, app/database/repositories/app_repo.py: the application is not in the DB.
+      - alert: RabolaBotLeadNotSaved  # alert name, also the alertname label
+        expr: 'project:rabola (i("Arizani DB ga saqlashda xatolik") OR i("Arizani saqlashda xatolik")) | stats by (container, env) count() as hits'  # failed saves in the last minute
+        labels: { priority: P1, severity: critical, category: logs }  # P1: users affected now, page immediately, tag on-call, remind every 30m
+        annotations:  # text for the message, not used for routing
+          dashboard: logs  # Grafana "Logs" dashboard (uid logs): target of the Dashboard link in Telegram
+          __dashboardUid__: logs  # Grafana Alerting: "View dashboard" button on this rule
+          summary: "Bot could not save an application: {{ $labels.container }}"  # message headline
+          description: "{{ $value }} application(s) not saved to PostgreSQL in the last minute: the student's request may be lost. Check the database and the bot logs."  # message body
+      # app/services/lead_service.py: the application did not reach the admins' channel (CANAL_ID).
+      - alert: RabolaBotChannelSendFailed  # alert name, also the alertname label
+        expr: 'project:rabola i("xabar yuborishda xatolik") | stats by (container, env) count() as hits'  # failed channel posts in the last minute
+        labels: { priority: P2, severity: critical, category: logs }  # P2: degraded or about to break, act within 1h, tag on-call, remind every 1h
+        annotations:  # text for the message, not used for routing
+          dashboard: logs  # Grafana "Logs" dashboard (uid logs): target of the Dashboard link in Telegram
+          __dashboardUid__: logs  # Grafana Alerting: "View dashboard" button on this rule
+          summary: "Bot could not post to the channel: {{ $labels.container }}"  # message headline
+          description: "{{ $value }} application(s) not delivered to the channel in the last minute. Check that the bot is still a channel admin and CANAL_ID is right."  # message body
+      # Prisma P1001: lms_backend lost PostgreSQL.
+      - alert: LmsBackendDatabaseUnreachable  # alert name, also the alertname label
+        expr: 'project:lms type:backend (i("reach database server") OR P1001) | stats by (container, env) count() as hits'  # Prisma connection errors in the last minute
+        labels: { priority: P1, severity: critical, category: logs }  # P1: users affected now, page immediately, tag on-call, remind every 30m
+        annotations:  # text for the message, not used for routing
+          dashboard: logs  # Grafana "Logs" dashboard (uid logs): target of the Dashboard link in Telegram
+          __dashboardUid__: logs  # Grafana Alerting: "View dashboard" button on this rule
+          summary: "LMS backend cannot reach PostgreSQL: {{ $labels.container }}"  # message headline
+          description: "{{ $value }} Prisma connection error(s) in the last minute. Check the database and DATABASE_URL."  # message body
+
+  # Repeating failures: one stray line is not worth a message.
+  - name: rabola-rates  # group name, shown in the vmalert UI
+    type: vlogs  # LogsQL against VictoriaLogs
+    interval: 5m  # evaluate every 5 minutes over the last 5 minutes of logs
+    rules:  # rules of this group
+      # bot.py: the polling loop reconnects after 5s, so the container stays up while the bot does not answer.
+      - alert: RabolaBotPollingFailing  # alert name, also the alertname label
+        expr: 'project:rabola i("Telegram pollingda kutilmagan xatolik") | stats by (container, env) count() as hits | filter hits:>=3'  # 3+ polling failures in 5m
+        labels: { priority: P2, severity: critical, category: logs }  # P2: degraded or about to break, act within 1h, tag on-call, remind every 1h
+        annotations:  # text for the message, not used for routing
+          dashboard: logs  # Grafana "Logs" dashboard (uid logs): target of the Dashboard link in Telegram
+          __dashboardUid__: logs  # Grafana Alerting: "View dashboard" button on this rule
+          summary: "Bot polling keeps failing: {{ $labels.container }}"  # message headline
+          description: "{{ $value }} polling failures in 5 minutes: the container looks healthy but users get no answer. Check the Telegram token and network."  # message body
+      # app/database/connection.py: pool connect and query errors.
+      - alert: RabolaBotDatabaseErrors  # alert name, also the alertname label
+        expr: 'project:rabola (i("bazasiga ulanishda xatolik") OR i("DB qayta ulanishda xatolik") OR i("DB xatoligi")) | stats by (container, env) count() as hits | filter hits:>=3'  # 3+ DB errors in 5m
+        labels: { priority: P2, severity: critical, category: logs }  # P2: degraded or about to break, act within 1h, tag on-call, remind every 1h
+        annotations:  # text for the message, not used for routing
+          dashboard: logs  # Grafana "Logs" dashboard (uid logs): target of the Dashboard link in Telegram
+          __dashboardUid__: logs  # Grafana Alerting: "View dashboard" button on this rule
+          summary: "Bot database errors: {{ $labels.container }}"  # message headline
+          description: "{{ $value }} database errors in 5 minutes. Check PGHOST and PostgreSQL."  # message body
+      # src/main.ts logs unhandled promise rejections with this context.
+      - alert: LmsBackendUnhandledRejections  # alert name, also the alertname label
+        expr: 'project:lms type:backend UnhandledRejection | stats by (container, env) count() as hits | filter hits:>=3'  # 3+ rejections in 5m
+        labels: { priority: P3, severity: warning, category: logs }  # P3: look at it during working hours, silent, remind every 24h
+        annotations:  # text for the message, not used for routing
+          dashboard: logs  # Grafana "Logs" dashboard (uid logs): target of the Dashboard link in Telegram
+          __dashboardUid__: logs  # Grafana Alerting: "View dashboard" button on this rule
+          summary: "LMS backend unhandled rejections: {{ $labels.container }}"  # message headline
+          description: "{{ $value }} unhandled promise rejections in 5 minutes. Open Logs for the stack trace."  # message body

@@ -1,4 +1,4 @@
-# awesome-grafana
+# rabola-monitoring
 
 Self-hosted observability stack in one `docker compose up`: metrics, logs, traces, alerting to Telegram and ready-made Grafana dashboards.
 

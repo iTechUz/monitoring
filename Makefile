@@ -1,4 +1,4 @@
-# Shortcuts for the small stack. Run `make` (or `make help`) to list targets.
+# Shortcuts for the Rabola monitoring stack. Run `make` (or `make help`) to list targets.
 # Optional exporters: make up PROFILES="postgres redis"
 
 COMPOSE  := docker compose
@@ -66,7 +66,7 @@ firewall:  ## ufw: let Prometheus (Docker networks) reach services on the host: 
 	@# 39187/39188 postgres exporters, 39190 port-watch; plus MINIO_PORT when MINIO_ENDPOINT=host.docker.internal (.env).
 	@ports="39187 39188 39190"; \
 	if grep -qs '^MINIO_ENDPOINT=host.docker.internal' .env; then ports="$$ports $$(grep -s '^MINIO_PORT=' .env | cut -d= -f2 | grep . || echo 9000)"; fi; \
-	for p in $$ports; do sudo ufw allow from 172.16.0.0/12 to 172.17.0.1 port $$p proto tcp comment "awesome-grafana: prometheus -> $$p"; done
+	for p in $$ports; do sudo ufw allow from 172.16.0.0/12 to 172.17.0.1 port $$p proto tcp comment "rabola-monitoring: prometheus -> $$p"; done
 	@echo "check: make targets (empty = every target is up)"
 
 minio-token:  ## build + test the MinIO metrics token from MINIO_* in .env, write it for Prometheus

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2100" height="1610" viewBox="0 0 2100 1610" font-family="Helvetica, Arial, sans-serif">
 <defs><marker id="m0" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2d3340"/></marker><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0L10,5L0,10z" fill="#0b7a75"/></marker></defs>
 <rect width="2100" height="1610" fill="#fff"/>
-<text x="1050.0" y="58" text-anchor="middle" font-size="40" font-weight="700" fill="#1a1f2b">awesome-grafana — system architecture</text>
+<text x="1050.0" y="58" text-anchor="middle" font-size="40" font-weight="700" fill="#1a1f2b">rabola-monitoring — system architecture</text>
 <rect x="40" y="88" width="610" height="262" rx="14" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="10 8"/>
 <text x="345" y="124" text-anchor="middle" font-size="27" fill="#1a1f2b">Infrastructure</text>
 <rect x="690" y="88" width="880" height="262" rx="14" fill="none" stroke="#0b7a75" stroke-width="2.5" stroke-dasharray="10 8"/>
